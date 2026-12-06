@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { FunctionsHttpError } from "@supabase/supabase-js";
 import { invokeFunction, supabase, type TemplateData } from "@/supabase/client";
 import type { TemplateRow } from "@/supabase/types/ui_types";
 import useBoundStore from "@/stores/useBoundStore";
@@ -104,14 +105,27 @@ export function useCreateTemplate() {
       template: TemplateData;
       organizationAddress: string;
     }) => {
-      await invokeFunction<unknown>("whatsapp-management/templates", {
-        method: "POST",
-        body: {
-          organization_id: activeOrgId,
-          organization_address: organizationAddress,
-          template,
-        },
-      });
+      try {
+        await invokeFunction<unknown>("whatsapp-management/templates", {
+          method: "POST",
+          body: {
+            organization_id: activeOrgId,
+            organization_address: organizationAddress,
+            template,
+          },
+        });
+      } catch (error) {
+        // Surface the function's own message -- in particular P4-07's
+        // "reads as marketing" block -- instead of the client's generic
+        // "non-2xx status code".
+        if (error instanceof FunctionsHttpError) {
+          const body = (await (error.context as Response)
+            .json()
+            .catch(() => null)) as { message?: string } | null;
+          if (body?.message) throw new Error(body.message);
+        }
+        throw error;
+      }
     },
     onSuccess: (_, variables) => {
       void queryClient.invalidateQueries({
@@ -133,14 +147,24 @@ export function useUpdateTemplate() {
       template: TemplateData;
       organizationAddress: string;
     }) => {
-      await invokeFunction<unknown>("whatsapp-management/templates", {
-        method: "PATCH",
-        body: {
-          organization_id: activeOrgId,
-          organization_address: organizationAddress,
-          template,
-        },
-      });
+      try {
+        await invokeFunction<unknown>("whatsapp-management/templates", {
+          method: "PATCH",
+          body: {
+            organization_id: activeOrgId,
+            organization_address: organizationAddress,
+            template,
+          },
+        });
+      } catch (error) {
+        if (error instanceof FunctionsHttpError) {
+          const body = (await (error.context as Response)
+            .json()
+            .catch(() => null)) as { message?: string } | null;
+          if (body?.message) throw new Error(body.message);
+        }
+        throw error;
+      }
     },
     onSuccess: (_, variables) => {
       void queryClient.invalidateQueries({

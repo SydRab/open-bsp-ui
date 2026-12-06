@@ -282,6 +282,17 @@ export default function TemplateEditor({
             </div>
           )}
 
+        {/* [crm] P4-07: the category-language hard block (and any other
+            create/update failure) -- previously silent, nothing rendered
+            either mutation's error at all. */}
+        {(createMutation.error ?? updateMutation.error) && (
+          <div className="instructions">
+            <p className="text-destructive font-medium">
+              {(createMutation.error ?? updateMutation.error)?.message}
+            </p>
+          </div>
+        )}
+
         <form id="template-form" onSubmit={handleSubmit(onSubmit)}>
           {/* Category */}
           <SelectField<TemplateFormData>
