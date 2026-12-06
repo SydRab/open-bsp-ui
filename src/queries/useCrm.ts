@@ -1553,6 +1553,42 @@ export function useBulkSetLeadStage() {
   });
 }
 
+// [crm] the explicit "Mark as converted" / "Mark as lost" action the
+// kanban's own header comment already promised ("status stays a separate,
+// explicit action elsewhere") but nothing ever built -- stage and status
+// stay independent (drag never calls this), so this is the only UI path
+// that can ever move a lead to 'converted' or 'dropped'.
+export function useSetLeadStatus() {
+  const queryClient = useQueryClient();
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useMutation({
+    mutationFn: async (args: {
+      leadId: string;
+      status: "converted" | "dropped";
+      dropReasonId?: string;
+    }) => {
+      await crm()
+        .rpc("set_lead_status", {
+          p_lead_id: args.leadId,
+          p_status: args.status,
+          ...(args.dropReasonId !== undefined && {
+            p_drop_reason_id: args.dropReasonId,
+          }),
+        })
+        .throwOnError();
+    },
+    onSuccess: (_data, { leadId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.pipelineLeads(orgId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.leadHistory(leadId),
+      });
+    },
+  });
+}
+
 // [crm] P3-07d: tasks and follow-up reminders, WhatsApp-delivered per the
 // WhatsApp-first notification policy (through the tenant's own connected
 // number -- crm.sweep_task_reminders resolves it server-side, never a

@@ -23,6 +23,8 @@ export type AuditLookups = {
   qualityNames?: Map<string, string>;
   /** Agent id → name (for lead assignment entries). */
   agentNames?: Map<string, string>;
+  /** Lead drop-reason id → name. */
+  dropReasonNames?: Map<string, string>;
 };
 
 /** The filter options of the Activity page: the part of the action before the dot. */
@@ -148,6 +150,10 @@ export function describeAction(
   const agentName = (id: unknown) => {
     const k = text(id);
     return k ? (lookups.agentNames?.get(k) ?? t("someone")) : t("nobody");
+  };
+  const dropReasonName = (id: unknown) => {
+    const k = text(id);
+    return k ? (lookups.dropReasonNames?.get(k) ?? t("a reason")) : "";
   };
 
   switch (entry.action) {
@@ -379,10 +385,16 @@ export function describeAction(
         quality: t(qualityName(d.quality_id)),
       });
     case "lead.status_changed":
-      return values("Status changed: {before} → {after}", {
-        before: text(d.from_status),
-        after: text(d.to_status),
-      });
+      return text(d.to_status) === "dropped" && d.drop_reason_id
+        ? values("Status changed: {before} → {after} ({reason})", {
+            before: text(d.from_status),
+            after: text(d.to_status),
+            reason: t(dropReasonName(d.drop_reason_id)),
+          })
+        : values("Status changed: {before} → {after}", {
+            before: text(d.from_status),
+            after: text(d.to_status),
+          });
     case "lead.deal_value_changed":
       return d.deal_value
         ? values("Set the deal value to {value}", { value: text(d.deal_value) })

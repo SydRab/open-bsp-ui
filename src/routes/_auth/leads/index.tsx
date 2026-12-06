@@ -1,10 +1,14 @@
 // [crm] P3-07a: the pipeline kanban board -- columns are crm.lead_stages
-// (admin-editable, sort_order), cards are crm.leads. Drag only ever moves
-// stage_id (crm.set_lead_stage) -- status (dropped/converted) stays a
-// separate, explicit action elsewhere, since stage and status are
-// deliberately independent (P3-02). Renders in the narrow resizable panel
-// like every other list route (no _auth.tsx shell change); columns scroll
-// horizontally within it -- widen the panel for more room.
+// (admin-editable, sort_order), cards are crm.leads. Drag/bulk-move only
+// ever moves stage_id (crm.set_lead_stage/bulk_set_lead_stage) -- status
+// (dropped/converted) stays a separate, explicit action (the card's Flag
+// button -> LeadStatusModal, crm.set_lead_status), since stage and status
+// are deliberately independent (P3-02). Landing on the Dropped stage shows
+// an optional "mark as lost?" prompt (LeadDropConfirmModal) as a
+// convenience, skippable, without coupling the two in the backend. Renders
+// in the narrow resizable panel like every other list route (no _auth.tsx
+// shell change); columns scroll horizontally within it -- widen the panel
+// for more room.
 import { useMemo, useState } from "react";
 import {
   DndContext,
@@ -21,9 +25,11 @@ import SectionHeader from "@/components/SectionHeader";
 import Avatar from "@/components/Avatar";
 import Button from "@/components/Button";
 import { LinkButton } from "@/components/LinkButton";
+import LeadDropConfirmModal from "@/components/LeadDropConfirmModal";
 import LeadHistoryModal from "@/components/LeadHistoryModal";
 import LeadNotesModal from "@/components/LeadNotesModal";
 import LeadRequiredFieldsModal from "@/components/LeadRequiredFieldsModal";
+import LeadStatusModal from "@/components/LeadStatusModal";
 import LeadTasksModal from "@/components/LeadTasksModal";
 import LeadTrialModal from "@/components/LeadTrialModal";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -32,6 +38,7 @@ import {
   type PipelineLead,
   useBulkSetLeadStage,
   useCustomFields,
+  useLeadDropReasons,
   useLeadQualities,
   useLeadStages,
   usePipelineLeads,
@@ -42,6 +49,7 @@ import {
 import {
   AlarmClockCheck,
   CalendarCheck,
+  Flag,
   History,
   ListTodo,
   StickyNote,
@@ -90,21 +98,25 @@ function DealValue({ lead }: { lead: PipelineLead }) {
 function LeadCard({
   lead,
   qualityName,
+  dropReasonName,
   selected,
   onToggleSelect,
   onShowHistory,
   onShowTasks,
   onShowNotes,
   onShowTrial,
+  onShowStatus,
 }: {
   lead: PipelineLead;
   qualityName: string | null;
+  dropReasonName: string | null;
   selected: boolean;
   onToggleSelect: () => void;
   onShowHistory: () => void;
   onShowTasks: () => void;
   onShowNotes: () => void;
   onShowTrial: () => void;
+  onShowStatus: () => void;
 }) {
   const { translate: t } = useTranslation();
   const { attributes, listeners, setNodeRef, transform, isDragging } =
@@ -152,11 +164,33 @@ function LeadCard({
       </div>
       <div className="flex items-center justify-between mt-[8px] gap-[8px]">
         <DealValue lead={lead} />
+        {lead.status === "dropped" && (
+          <span className="shrink-0 rounded-full bg-destructive/10 text-destructive px-[8px] py-[2px] text-[11px]">
+            {dropReasonName ?? t("Lost")}
+          </span>
+        )}
+        {lead.status === "converted" && (
+          <span className="shrink-0 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-[8px] py-[2px] text-[11px]">
+            {t("Converted")}
+          </span>
+        )}
         {qualityName && (
           <span className="shrink-0 rounded-full bg-muted px-[8px] py-[2px] text-[11px] text-muted-foreground">
             {qualityName}
           </span>
         )}
+        <button
+          type="button"
+          className="shrink-0 text-muted-foreground hover:text-primary"
+          onClick={(e) => {
+            e.stopPropagation();
+            onShowStatus();
+          }}
+          onPointerDown={(e) => e.stopPropagation()}
+          title={t("Mark as converted or lost")}
+        >
+          <Flag className="w-[14px] h-[14px]" />
+        </button>
         <button
           type="button"
           className="shrink-0 text-muted-foreground hover:text-primary"
@@ -210,22 +244,26 @@ function Column({
   stage,
   leads,
   qualityName,
+  dropReasonName,
   selected,
   onToggleSelect,
   onShowHistory,
   onShowTasks,
   onShowNotes,
   onShowTrial,
+  onShowStatus,
 }: {
   stage: LeadStage | null;
   leads: PipelineLead[];
   qualityName: (id: string | null) => string | null;
+  dropReasonName: (id: string | null) => string | null;
   selected: Set<string>;
   onToggleSelect: (leadId: string) => void;
   onShowHistory: (leadId: string) => void;
   onShowTasks: (leadId: string) => void;
   onShowNotes: (leadId: string) => void;
   onShowTrial: (leadId: string) => void;
+  onShowStatus: (leadId: string) => void;
 }) {
   const { translate: t } = useTranslation();
   const { setNodeRef, isOver } = useDroppable({ id: stage?.id ?? UNSTAGED });
@@ -250,12 +288,14 @@ function Column({
             key={lead.id}
             lead={lead}
             qualityName={qualityName(lead.quality_id)}
+            dropReasonName={dropReasonName(lead.drop_reason_id)}
             selected={selected.has(lead.id)}
             onToggleSelect={() => onToggleSelect(lead.id)}
             onShowHistory={() => onShowHistory(lead.id)}
             onShowTasks={() => onShowTasks(lead.id)}
             onShowNotes={() => onShowNotes(lead.id)}
             onShowTrial={() => onShowTrial(lead.id)}
+            onShowStatus={() => onShowStatus(lead.id)}
           />
         ))}
       </div>
@@ -288,6 +328,7 @@ function PipelineBoard() {
   const { translate: t } = useTranslation();
   const { data: stages } = useLeadStages();
   const { data: qualities } = useLeadQualities();
+  const { data: dropReasons } = useLeadDropReasons();
   const { data: leads } = usePipelineLeads();
   const { data: fields } = useCustomFields();
   const { data: requiredByStage } = useStageRequiredFields();
@@ -308,13 +349,29 @@ function PipelineBoard() {
   const [tasksLeadId, setTasksLeadId] = useState<string | null>(null);
   const [notesLeadId, setNotesLeadId] = useState<string | null>(null);
   const [trialLeadId, setTrialLeadId] = useState<string | null>(null);
+  const [statusLeadId, setStatusLeadId] = useState<string | null>(null);
+  // [crm] The "mark this lead as lost?" prompt shown after landing one or
+  // more leads on the Dropped stage (drag or bulk move) -- skippable,
+  // since stage/status stay independent. Stage already moved by the time
+  // this is set; this only ever decides whether set_lead_status also runs.
+  const [dropConfirmLeadIds, setDropConfirmLeadIds] = useState<string[] | null>(
+    null,
+  );
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
   );
 
+  // [crm] 'dropped' is the trading_institute pack's own preset key for the
+  // stage named "Dropped" -- the same by-key convention P3-08 already uses
+  // for its own "Trial Booked" stage, not a new is_lost-style flag.
+  const droppedStageId =
+    (stages ?? []).find((s) => s.key === "dropped")?.id ?? null;
+
   const qualityName = (id: string | null) =>
     (id && qualities?.find((q) => q.id === id)?.name) || null;
+  const dropReasonName = (id: string | null) =>
+    (id && dropReasons?.find((r) => r.id === id)?.name) || null;
 
   const fieldKeyById = useMemo(() => {
     const map = new Map<string, string>();
@@ -342,6 +399,10 @@ function PipelineBoard() {
     [qualities],
   );
   const agentNames = useMemo(() => new Map(assignees), [assignees]);
+  const dropReasonNames = useMemo(
+    () => new Map((dropReasons ?? []).map((r) => [r.id, r.name])),
+    [dropReasons],
+  );
 
   const filteredLeads = useMemo(() => {
     return (leads ?? []).filter(
@@ -382,6 +443,9 @@ function PipelineBoard() {
       return;
     }
     setStage({ leadId: lead.id, stageId });
+    if (stageId && stageId === droppedStageId) {
+      setDropConfirmLeadIds([lead.id]);
+    }
   }
 
   function handleBulkMove() {
@@ -406,7 +470,14 @@ function PipelineBoard() {
     }
     bulkSetStage.mutate(
       { leadIds, stageId },
-      { onSuccess: () => setSelected(new Set()) },
+      {
+        onSuccess: () => {
+          setSelected(new Set());
+          if (stageId && stageId === droppedStageId) {
+            setDropConfirmLeadIds(leadIds);
+          }
+        },
+      },
     );
   }
 
@@ -460,12 +531,14 @@ function PipelineBoard() {
               stage={null}
               leads={leadsFor(null)}
               qualityName={qualityName}
+              dropReasonName={dropReasonName}
               selected={selected}
               onToggleSelect={toggleSelect}
               onShowHistory={setHistoryLeadId}
               onShowTasks={setTasksLeadId}
               onShowNotes={setNotesLeadId}
               onShowTrial={setTrialLeadId}
+              onShowStatus={setStatusLeadId}
             />
             {(stages ?? []).map((stage) => (
               <Column
@@ -473,12 +546,14 @@ function PipelineBoard() {
                 stage={stage}
                 leads={leadsFor(stage.id)}
                 qualityName={qualityName}
+                dropReasonName={dropReasonName}
                 selected={selected}
                 onToggleSelect={toggleSelect}
                 onShowHistory={setHistoryLeadId}
                 onShowTasks={setTasksLeadId}
                 onShowNotes={setNotesLeadId}
                 onShowTrial={setTrialLeadId}
+                onShowStatus={setStatusLeadId}
               />
             ))}
           </div>
@@ -547,7 +622,23 @@ function PipelineBoard() {
           stageNames={stageNames}
           qualityNames={qualityNames}
           agentNames={agentNames}
+          dropReasonNames={dropReasonNames}
           onClose={() => setHistoryLeadId(null)}
+        />
+      )}
+
+      {statusLeadId && (
+        <LeadStatusModal
+          leadId={statusLeadId}
+          onClose={() => setStatusLeadId(null)}
+        />
+      )}
+
+      {dropConfirmLeadIds && (
+        <LeadDropConfirmModal
+          leadIds={dropConfirmLeadIds}
+          onSkip={() => setDropConfirmLeadIds(null)}
+          onDone={() => setDropConfirmLeadIds(null)}
         />
       )}
 

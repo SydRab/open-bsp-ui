@@ -13,12 +13,14 @@ export default function LeadHistoryModal({
   stageNames,
   qualityNames,
   agentNames,
+  dropReasonNames,
   onClose,
 }: {
   leadId: string;
   stageNames: Map<string, string>;
   qualityNames: Map<string, string>;
   agentNames: Map<string, string>;
+  dropReasonNames: Map<string, string>;
   onClose: () => void;
 }) {
   const { translate: t } = useTranslation();
@@ -32,6 +34,7 @@ export default function LeadHistoryModal({
     stageNames,
     qualityNames,
     agentNames,
+    dropReasonNames,
   };
 
   return (
