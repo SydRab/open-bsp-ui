@@ -12,6 +12,7 @@ import Button from "./Button";
 import SelectField from "./SelectField";
 import { useNavigate } from "@tanstack/react-router";
 import { useCreateTemplate, useUpdateTemplate } from "@/queries/useTemplates";
+import { useDisclaimers, useSettings } from "@/queries/useCrm";
 
 interface TemplateFormData {
   name: string;
@@ -22,6 +23,7 @@ interface TemplateFormData {
   body: string;
   bodyVariables: { value: string }[];
   footer: string;
+  attachDisclaimer: boolean;
 }
 
 export default function TemplateEditor({
@@ -46,6 +48,12 @@ export default function TemplateEditor({
   const createMutation = useCreateTemplate();
   const updateMutation = useUpdateTemplate();
   const isPending = createMutation.isPending || updateMutation.isPending;
+
+  // [crm] P4-08: reuses the disclaimer settings page's own hooks -- no new
+  // backend needed. get_disclaimers/get_settings are already granted and
+  // already read elsewhere; this is just a new reader of existing data.
+  const { data: disclaimers } = useDisclaimers();
+  const { data: settings } = useSettings();
 
   const existingHeader = existingTemplate?.components.find(
     (c) => c.type === "HEADER",
@@ -76,6 +84,10 @@ export default function TemplateEditor({
       footer:
         existingTemplate?.components.find((c) => c.type === "FOOTER")?.text ||
         "",
+      // [crm] P4-08: defaulted below, once the org's disclaimer.attach_rules
+      // setting loads -- never for an existing template (an edit never
+      // second-guesses whatever footer is already there).
+      attachDisclaimer: false,
     },
   });
 
@@ -95,6 +107,7 @@ export default function TemplateEditor({
   const languageValue = watch("language");
   const headerVariableValue = watch("headerVariable");
   const bodyVariablesValue = watch("bodyVariables");
+  const attachDisclaimer = watch("attachDisclaimer");
 
   // Get unique variable numbers from text, in order of appearance
   function getVarNumbers(text: string): number[] {
@@ -168,6 +181,37 @@ export default function TemplateEditor({
       replace(newFields);
     }
   }, [bodyText]);
+
+  // [crm] P4-08: the live short disclaimer for the template's own selected
+  // language -- null if none is configured yet for that locale.
+  const disclaimerText =
+    disclaimers?.find((d) => d.kind === "short" && d.locale === languageValue)
+      ?.text ?? null;
+
+  // Defaults the checkbox to the org's own disclaimer.attach_rules.broadcast
+  // setting once it loads -- but only once, and never for an existing
+  // template (an edit never second-guesses whatever footer is already
+  // there), so this can't silently re-check a box the user just unchecked.
+  const defaultedAttachDisclaimer = useRef(false);
+  useEffect(() => {
+    if (existingTemplate || defaultedAttachDisclaimer.current || !settings) {
+      return;
+    }
+    defaultedAttachDisclaimer.current = true;
+    const attachRules = settings.find(
+      (s) => s.key === "disclaimer.attach_rules",
+    )?.value as { broadcast?: boolean } | undefined;
+    setValue("attachDisclaimer", attachRules?.broadcast ?? true);
+  }, [settings, existingTemplate, setValue]);
+
+  // While checked, the footer always mirrors the live disclaimer for
+  // whichever language is currently selected -- switching language updates
+  // it too, rather than leaving a stale other-language disclaimer behind.
+  useEffect(() => {
+    if (attachDisclaimer) {
+      setValue("footer", disclaimerText ?? "");
+    }
+  }, [attachDisclaimer, disclaimerText, setValue]);
 
   // Build TemplateData from watched form values for preview
   // Renumber for preview so {{N}} indices match example array positions
@@ -324,6 +368,7 @@ export default function TemplateEditor({
             options={[
               { value: "es", label: "Español" },
               { value: "en", label: "English" },
+              { value: "hi", label: "हिन्दी" },
               { value: "pt", label: "Português" },
             ]}
           />
@@ -502,11 +547,32 @@ export default function TemplateEditor({
               className="text"
               placeholder={t("Footer text")}
               maxLength={60}
+              disabled={attachDisclaimer}
               {...register("footer", {
                 maxLength: { value: 60, message: t("Maximum 60 characters") },
               })}
             />
           </label>
+
+          {/* [crm] P4-08: disclaimer injection -- footers can't vary per
+              send once a template is approved (Meta template footers are
+              static, no merge variables), so this is the one place the
+              org's own disclaimer can realistically carry into a broadcast
+              at all. Same "live text, not baked in" principle the pack
+              template submission path already established (P2-04). */}
+          <label className="flex items-center gap-[8px] flex-row">
+            <input type="checkbox" {...register("attachDisclaimer")} />
+            <span className="text-[14px]">
+              {t("Attach disclaimer to footer")}
+            </span>
+          </label>
+          {attachDisclaimer && !disclaimerText && (
+            <p className="text-xs text-destructive -mt-[8px]">
+              {t(
+                "No disclaimer is set for this language yet -- set one under Settings > Disclaimer.",
+              )}
+            </p>
+          )}
 
           {/* Preview */}
           <label>

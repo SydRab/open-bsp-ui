@@ -300,6 +300,8 @@
   "Phone": "Phone",
   "Temperature": "Temperature",
   "Footer text": "Footer text",
+  "Attach disclaimer to footer": "Attach disclaimer to footer",
+  "No disclaimer is set for this language yet -- set one under Settings > Disclaimer.": "No disclaimer is set for this language yet -- set one under Settings > Disclaimer.",
   "Integration type": "Integration type",
   "Token": "Token",
   "Token (optional)": "Token (optional)",

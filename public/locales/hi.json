@@ -300,6 +300,8 @@
   "Phone": "फ़ोन",
   "Temperature": "टेम्परेचर",
   "Footer text": "फ़ुटर टेक्स्ट",
+  "Attach disclaimer to footer": "फ़ुटर में डिस्क्लेमर जोड़ें",
+  "No disclaimer is set for this language yet -- set one under Settings > Disclaimer.": "इस भाषा के लिए अभी कोई डिस्क्लेमर सेट नहीं है -- इसे Settings > Disclaimer में सेट करें।",
   "Integration type": "इंटीग्रेशन का प्रकार",
   "Token": "टोकन",
   "Token (optional)": "टोकन (वैकल्पिक)",
