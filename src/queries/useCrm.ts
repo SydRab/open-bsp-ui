@@ -2646,7 +2646,13 @@ export type Campaign = {
   templateLanguage: string;
   segmentId: string;
   variableMapping: CampaignVariableMapping[];
-  status: "draft" | "scheduled";
+  status:
+    | "draft"
+    | "scheduled"
+    | "sending"
+    | "paused"
+    | "completed"
+    | "canceled";
   scheduledAt: string | null;
   approvalStatus: "draft" | "pending" | "approved" | "rejected";
   approvedBy: string | null;
@@ -2908,5 +2914,148 @@ export function useSendTestCampaignMessage() {
         .throwOnError();
       return data as string;
     },
+  });
+}
+
+// [crm] P4-06: the send engine. A campaign's audience is snapshotted and
+// fanned out by crm.sweep_campaign_fan_out (a per-minute cron, not called
+// from here) -- the UI only ever launches/pauses/resumes/cancels and
+// reads progress, never fans out directly.
+export function usePauseCampaign() {
+  const queryClient = useQueryClient();
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useMutation({
+    mutationFn: async (campaignId: string) =>
+      await crm()
+        .rpc("pause_campaign", { p_campaign_id: campaignId })
+        .throwOnError(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.campaigns(orgId),
+      });
+    },
+  });
+}
+
+export function useResumeCampaign() {
+  const queryClient = useQueryClient();
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useMutation({
+    mutationFn: async (campaignId: string) =>
+      await crm()
+        .rpc("resume_campaign", { p_campaign_id: campaignId })
+        .throwOnError(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.campaigns(orgId),
+      });
+    },
+  });
+}
+
+export function useCancelCampaign() {
+  const queryClient = useQueryClient();
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useMutation({
+    mutationFn: async (campaignId: string) =>
+      await crm()
+        .rpc("cancel_campaign", { p_campaign_id: campaignId })
+        .throwOnError(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.campaigns(orgId),
+      });
+    },
+  });
+}
+
+export type CampaignProgress = {
+  total: number;
+  queued: number;
+  skipped: number;
+  sent: number;
+  delivered: number;
+  read: number;
+  failed: number;
+  pending: number;
+};
+
+/** Polls while a campaign is actively sending so the progress bar moves
+ * without a manual refresh -- cheap (one aggregate query), and the
+ * sweep itself only ticks once a minute, so a 10s poll is already more
+ * responsive than the underlying data can change. */
+export function useCampaignProgress(
+  campaignId: string | undefined,
+  status: string | undefined,
+) {
+  return useQuery({
+    queryKey: queryKeys.crm.campaignProgress(campaignId),
+    queryFn: async () => {
+      const { data } = await crm()
+        .rpc("get_campaign_progress", { p_campaign_id: campaignId! })
+        .throwOnError();
+      return (data[0] ?? null) as CampaignProgress | null;
+    },
+    enabled: !!campaignId,
+    refetchInterval: status === "sending" ? 10000 : false,
+  });
+}
+
+export type CampaignTierHeadroom = {
+  audience_count: number;
+  messaging_limit_tier: string | null;
+  tier_cap: number | null;
+};
+
+export function useCampaignTierHeadroom(campaignId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.crm.campaignTierHeadroom(campaignId),
+    queryFn: async () => {
+      const { data } = await crm()
+        .rpc("estimate_campaign_tier_headroom", { p_campaign_id: campaignId! })
+        .throwOnError();
+      return (data[0] ?? null) as CampaignTierHeadroom | null;
+    },
+    enabled: !!campaignId,
+  });
+}
+
+export type CampaignDeadLetter = {
+  contactId: string;
+  displayName: string | null;
+  status: "attempted" | "skipped";
+  skipReason: string | null;
+  errorCategory: string | null;
+};
+
+/** Every skipped or permanently-failed recipient, by name, with its
+ * reason -- the dead-letter drill-down behind get_campaign_progress's
+ * aggregate counts. */
+export function useCampaignDeadLetters(
+  campaignId: string | undefined,
+  status: string | undefined,
+) {
+  return useQuery({
+    queryKey: queryKeys.crm.campaignDeadLetters(campaignId),
+    queryFn: async () => {
+      const { data } = await crm()
+        .rpc("list_campaign_dead_letters", { p_campaign_id: campaignId! })
+        .throwOnError();
+      return data.map(
+        (row): CampaignDeadLetter => ({
+          contactId: row.contact_id,
+          displayName: row.display_name,
+          status: row.status as CampaignDeadLetter["status"],
+          skipReason: row.skip_reason,
+          errorCategory: row.error_category,
+        }),
+      );
+    },
+    enabled:
+      !!campaignId &&
+      ["sending", "paused", "completed", "canceled"].includes(status ?? ""),
   });
 }

@@ -13,14 +13,21 @@ import { useTemplates } from "@/queries/useTemplates";
 import { useAgent } from "@/queries/useAgents";
 import {
   type Campaign,
+  type CampaignDeadLetter,
   type CampaignVariableMapping,
   useApproveCampaign,
+  useCampaignDeadLetters,
+  useCampaignProgress,
   useCampaigns,
+  useCampaignTierHeadroom,
+  useCancelCampaign,
   useCustomFields,
   useDeleteCampaign,
   useEstimateCampaignCost,
   useMyPermissions,
+  usePauseCampaign,
   useRejectCampaign,
+  useResumeCampaign,
   useScheduleCampaign,
   useSegments,
   useSendTestCampaignMessage,
@@ -63,6 +70,15 @@ function EditCampaign() {
   const submitForApproval = useSubmitCampaignForApproval();
   const approve = useApproveCampaign();
   const reject = useRejectCampaign();
+  const pause = usePauseCampaign();
+  const resume = useResumeCampaign();
+  const cancel = useCancelCampaign();
+  const { data: tierHeadroom } = useCampaignTierHeadroom(campaignId);
+  const { data: progress } = useCampaignProgress(campaignId, campaign?.status);
+  const { data: deadLetters } = useCampaignDeadLetters(
+    campaignId,
+    campaign?.status,
+  );
 
   const [name, setName] = useState(campaign?.name ?? "");
   const [segmentId, setSegmentId] = useState(campaign?.segmentId ?? "");
@@ -81,6 +97,17 @@ function EditCampaign() {
     JSON.stringify(variableMapping) !==
       JSON.stringify(campaign.variableMapping);
 
+  // [crm] P4-06: once the send engine has snapshotted a campaign's
+  // audience, crm.update_campaign itself refuses -- there is no sensible
+  // "edit" left, since recipients may already have been attempted.
+  const isEditable =
+    campaign.status === "draft" || campaign.status === "scheduled";
+  const isLaunched =
+    campaign.status === "sending" ||
+    campaign.status === "paused" ||
+    campaign.status === "completed" ||
+    campaign.status === "canceled";
+
   return (
     <>
       <SectionHeader
@@ -98,15 +125,19 @@ function EditCampaign() {
       />
       <SectionBody className="gap-[20px]">
         <div className="px-[6px] flex flex-col gap-[16px]">
-          <label>
-            <div className="label">{t("Name")}</div>
-            <input
-              type="text"
-              className="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
+          {isEditable ? (
+            <label>
+              <div className="label">{t("Name")}</div>
+              <input
+                type="text"
+                className="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+          ) : (
+            <div className="text-[18px] font-medium">{campaign.name}</div>
+          )}
 
           <div className="text-[13px] text-muted-foreground">
             {t("Sends through")} {campaign.organizationAddress} ·{" "}
@@ -115,6 +146,7 @@ function EditCampaign() {
 
           <div className="flex items-center gap-[8px] flex-wrap">
             <ApprovalStatusBadge status={campaign.approvalStatus} t={t} />
+            {isLaunched && <SendStatusBadge status={campaign.status} t={t} />}
             {template?.category === "MARKETING" && (
               <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full">
                 {t("Marketing — requires approval")}
@@ -122,31 +154,35 @@ function EditCampaign() {
             )}
           </div>
 
-          <label>
-            <div className="label">{t("Audience")}</div>
-            <select
-              className="text"
-              value={segmentId}
-              onChange={(e) => setSegmentId(e.target.value)}
-            >
-              {(segments ?? []).map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          {isEditable && (
+            <>
+              <label>
+                <div className="label">{t("Audience")}</div>
+                <select
+                  className="text"
+                  value={segmentId}
+                  onChange={(e) => setSegmentId(e.target.value)}
+                >
+                  {(segments ?? []).map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
-          {template && (
-            <div className="flex flex-col gap-[6px]">
-              <div className="label">{t("Variables")}</div>
-              <CampaignVariableMapper
-                components={template.components}
-                mapping={variableMapping}
-                onChange={setVariableMapping}
-                contactFields={contactFields}
-              />
-            </div>
+              {template && (
+                <div className="flex flex-col gap-[6px]">
+                  <div className="label">{t("Variables")}</div>
+                  <CampaignVariableMapper
+                    components={template.components}
+                    mapping={variableMapping}
+                    onChange={setVariableMapping}
+                    contactFields={contactFields}
+                  />
+                </div>
+              )}
+            </>
           )}
 
           {cost && (
@@ -171,7 +207,10 @@ function EditCampaign() {
             sendTest.error ??
             submitForApproval.error ??
             approve.error ??
-            reject.error) && (
+            reject.error ??
+            pause.error ??
+            resume.error ??
+            cancel.error) && (
             <div className="text-destructive text-[13px]">
               {
                 (
@@ -182,37 +221,42 @@ function EditCampaign() {
                   sendTest.error ??
                   submitForApproval.error ??
                   approve.error ??
-                  reject.error
+                  reject.error ??
+                  pause.error ??
+                  resume.error ??
+                  cancel.error
                 )?.message
               }
             </div>
           )}
 
-          <div className="flex items-center gap-[8px]">
-            <Button
-              type="button"
-              className="primary"
-              disabled={!dirty || !name.trim()}
-              loading={update.isPending}
-              onClick={() =>
-                update.mutate({
-                  id: campaign.id,
-                  name: name.trim(),
-                  segmentId,
-                  variableMapping,
-                })
-              }
-            >
-              {t("Save")}
-            </Button>
-            <Button
-              type="button"
-              loading={sendTest.isPending}
-              onClick={() => sendTest.mutate(campaign.id)}
-            >
-              {t("Send test to my number")}
-            </Button>
-          </div>
+          {isEditable && (
+            <div className="flex items-center gap-[8px]">
+              <Button
+                type="button"
+                className="primary"
+                disabled={!dirty || !name.trim()}
+                loading={update.isPending}
+                onClick={() =>
+                  update.mutate({
+                    id: campaign.id,
+                    name: name.trim(),
+                    segmentId,
+                    variableMapping,
+                  })
+                }
+              >
+                {t("Save")}
+              </Button>
+              <Button
+                type="button"
+                loading={sendTest.isPending}
+                onClick={() => sendTest.mutate(campaign.id)}
+              >
+                {t("Send test to my number")}
+              </Button>
+            </div>
+          )}
 
           <div className="flex flex-col gap-[8px] mt-[12px]">
             <div className="label">{t("Approval")}</div>
@@ -286,59 +330,208 @@ function EditCampaign() {
               )}
           </div>
 
-          <div className="flex flex-col gap-[8px] mt-[12px]">
-            <div className="label">{t("Schedule")}</div>
-            {campaign.status === "scheduled" && campaign.scheduledAt ? (
+          {isEditable && (
+            <div className="flex flex-col gap-[8px] mt-[12px]">
+              <div className="label">{t("Schedule")}</div>
+
+              {tierHeadroom?.tier_cap != null &&
+                tierHeadroom.audience_count > tierHeadroom.tier_cap && (
+                  <div className="text-[13px] text-amber-600">
+                    {t(
+                      "This audience is larger than your number's current messaging limit -- some sends may be rejected by WhatsApp.",
+                    )}{" "}
+                    ({tierHeadroom.audience_count} {t("contacts")} ·{" "}
+                    {tierHeadroom.messaging_limit_tier}: {tierHeadroom.tier_cap}
+                    /24h)
+                  </div>
+                )}
+
+              {campaign.status === "scheduled" && campaign.scheduledAt ? (
+                <div className="flex items-center gap-[8px]">
+                  <span className="text-[14px]">
+                    {new Date(campaign.scheduledAt).toLocaleString()}
+                  </span>
+                  <Button
+                    type="button"
+                    loading={unschedule.isPending}
+                    onClick={() => unschedule.mutate(campaign.id)}
+                  >
+                    {t("Unschedule")}
+                  </Button>
+                </div>
+              ) : campaign.approvalStatus !== "approved" ? (
+                <div className="text-[13px] text-muted-foreground">
+                  {t("A campaign must be approved before it can be scheduled.")}
+                </div>
+              ) : (
+                <div className="flex items-center gap-[8px] flex-wrap">
+                  <input
+                    type="date"
+                    className="text"
+                    value={localDate}
+                    onChange={(e) => setLocalDate(e.target.value)}
+                  />
+                  <input
+                    type="time"
+                    className="text"
+                    value={localTime}
+                    onChange={(e) => setLocalTime(e.target.value)}
+                  />
+                  <Button
+                    type="button"
+                    disabled={!localDate}
+                    loading={schedule.isPending}
+                    onClick={() =>
+                      schedule.mutate({
+                        id: campaign.id,
+                        localDate,
+                        localTime,
+                      })
+                    }
+                  >
+                    {t("Schedule")}
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {isLaunched && (
+            <div className="flex flex-col gap-[12px] mt-[12px]">
+              <div className="label">{t("Sending")}</div>
+
+              {progress && (
+                <>
+                  <div className="h-[8px] bg-muted rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-primary"
+                      style={{
+                        width: `${
+                          progress.total === 0
+                            ? 0
+                            : ((progress.total - progress.queued) /
+                                progress.total) *
+                              100
+                        }%`,
+                      }}
+                    />
+                  </div>
+                  <div className="text-[13px] text-muted-foreground">
+                    <strong>
+                      {progress.sent + progress.delivered + progress.read}
+                    </strong>{" "}
+                    {t("sent")} ·{" "}
+                    <strong>{progress.delivered + progress.read}</strong>{" "}
+                    {t("delivered")} · <strong>{progress.failed}</strong>{" "}
+                    {t("failed")} · <strong>{progress.skipped}</strong>{" "}
+                    {t("skipped")} · <strong>{progress.queued}</strong>{" "}
+                    {t("queued")} {t("of")} {progress.total}
+                  </div>
+                </>
+              )}
+
               <div className="flex items-center gap-[8px]">
-                <span className="text-[14px]">
-                  {new Date(campaign.scheduledAt).toLocaleString()}
-                </span>
-                <Button
-                  type="button"
-                  loading={unschedule.isPending}
-                  onClick={() => unschedule.mutate(campaign.id)}
-                >
-                  {t("Unschedule")}
-                </Button>
+                {campaign.status === "sending" && (
+                  <Button
+                    type="button"
+                    disabled={!can("broadcasts.create")}
+                    loading={pause.isPending}
+                    onClick={() => pause.mutate(campaign.id)}
+                  >
+                    {t("Pause")}
+                  </Button>
+                )}
+                {campaign.status === "paused" && (
+                  <Button
+                    type="button"
+                    className="primary"
+                    disabled={!can("broadcasts.create")}
+                    loading={resume.isPending}
+                    onClick={() => resume.mutate(campaign.id)}
+                  >
+                    {t("Resume")}
+                  </Button>
+                )}
+                {(campaign.status === "sending" ||
+                  campaign.status === "paused") && (
+                  <Button
+                    type="button"
+                    className="destructive"
+                    disabled={!can("broadcasts.create")}
+                    loading={cancel.isPending}
+                    onClick={() => cancel.mutate(campaign.id)}
+                  >
+                    {t("Cancel")}
+                  </Button>
+                )}
               </div>
-            ) : campaign.approvalStatus !== "approved" ? (
-              <div className="text-[13px] text-muted-foreground">
-                {t("A campaign must be approved before it can be scheduled.")}
-              </div>
-            ) : (
-              <div className="flex items-center gap-[8px] flex-wrap">
-                <input
-                  type="date"
-                  className="text"
-                  value={localDate}
-                  onChange={(e) => setLocalDate(e.target.value)}
-                />
-                <input
-                  type="time"
-                  className="text"
-                  value={localTime}
-                  onChange={(e) => setLocalTime(e.target.value)}
-                />
-                <Button
-                  type="button"
-                  disabled={!localDate}
-                  loading={schedule.isPending}
-                  onClick={() =>
-                    schedule.mutate({
-                      id: campaign.id,
-                      localDate,
-                      localTime,
-                    })
-                  }
-                >
-                  {t("Schedule")}
-                </Button>
-              </div>
-            )}
-          </div>
+
+              {deadLetters && deadLetters.length > 0 && (
+                <div className="flex flex-col gap-[4px]">
+                  <div className="label">{t("Not reached")}</div>
+                  {deadLetters.map((d) => (
+                    <DeadLetterRow key={d.contactId} deadLetter={d} t={t} />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </SectionBody>
     </>
+  );
+}
+
+function SendStatusBadge({
+  status,
+  t,
+}: {
+  status: Campaign["status"];
+  t: (s: string) => string;
+}) {
+  const styles: Record<Campaign["status"], string> = {
+    draft: "bg-muted text-muted-foreground",
+    scheduled: "bg-muted text-muted-foreground",
+    sending: "bg-amber-500/20 text-amber-600",
+    paused: "bg-amber-500/20 text-amber-600",
+    completed: "bg-emerald-500/20 text-emerald-600",
+    canceled: "bg-destructive/20 text-destructive",
+  };
+  const labels: Record<Campaign["status"], string> = {
+    draft: t("draft"),
+    scheduled: t("Schedule"),
+    sending: t("Sending"),
+    paused: t("Paused"),
+    completed: t("Completed"),
+    canceled: t("Canceled"),
+  };
+
+  return (
+    <span className={`text-xs px-2 py-0.5 rounded-full ${styles[status]}`}>
+      {labels[status]}
+    </span>
+  );
+}
+
+function DeadLetterRow({
+  deadLetter,
+  t,
+}: {
+  deadLetter: CampaignDeadLetter;
+  t: (s: string) => string;
+}) {
+  const reason =
+    deadLetter.skipReason === "no_whatsapp_address"
+      ? t("No WhatsApp address")
+      : deadLetter.errorCategory
+        ? deadLetter.errorCategory
+        : t("Failed");
+
+  return (
+    <div className="text-[13px] text-muted-foreground flex items-center gap-[8px]">
+      <span>{deadLetter.displayName ?? t("Unknown contact")}</span>
+      <span className="text-destructive">{reason}</span>
+    </div>
   );
 }
 
