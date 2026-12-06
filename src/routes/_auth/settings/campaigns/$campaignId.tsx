@@ -16,6 +16,7 @@ import {
   type CampaignDeadLetter,
   type CampaignVariableMapping,
   useApproveCampaign,
+  useCampaignClickStats,
   useCampaignDeadLetters,
   useCampaignProgress,
   useCampaigns,
@@ -79,6 +80,7 @@ function EditCampaign() {
     campaignId,
     campaign?.status,
   );
+  const { data: clickStats } = useCampaignClickStats(campaignId);
 
   const [name, setName] = useState(campaign?.name ?? "");
   const [segmentId, setSegmentId] = useState(campaign?.segmentId ?? "");
@@ -428,6 +430,22 @@ function EditCampaign() {
                     {t("queued")} {t("of")} {progress.total}
                   </div>
                 </>
+              )}
+
+              {clickStats && clickStats.length > 0 && (
+                <div className="text-[13px] text-muted-foreground">
+                  <strong>
+                    {clickStats.reduce((sum, c) => sum + c.totalClicks, 0)}
+                  </strong>{" "}
+                  {t("clicks")} ·{" "}
+                  <strong>
+                    {clickStats.reduce(
+                      (sum, c) => sum + c.uniqueHumanClicks,
+                      0,
+                    )}
+                  </strong>{" "}
+                  {t("unique")}
+                </div>
               )}
 
               <div className="flex items-center gap-[8px]">

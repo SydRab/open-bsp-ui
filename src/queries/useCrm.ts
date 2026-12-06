@@ -3026,6 +3026,36 @@ export function useCampaignTierHeadroom(campaignId: string | undefined) {
   });
 }
 
+export type CampaignClickStat = {
+  campaignRecipientId: string;
+  contactId: string;
+  totalClicks: number;
+  uniqueHumanClicks: number;
+};
+
+/** Per-recipient click breakdown for a campaign's own tracked_link
+ * placeholder(s) -- absent for a recipient entirely if the campaign's
+ * template had no tracked_link placeholder at all. */
+export function useCampaignClickStats(campaignId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.crm.campaignClickStats(campaignId),
+    queryFn: async () => {
+      const { data } = await crm()
+        .rpc("get_link_click_stats", { p_campaign_id: campaignId! })
+        .throwOnError();
+      return data.map(
+        (row): CampaignClickStat => ({
+          campaignRecipientId: row.campaign_recipient_id,
+          contactId: row.contact_id,
+          totalClicks: row.total_clicks,
+          uniqueHumanClicks: row.unique_human_clicks,
+        }),
+      );
+    },
+    enabled: !!campaignId,
+  });
+}
+
 export type CampaignDeadLetter = {
   contactId: string;
   displayName: string | null;
