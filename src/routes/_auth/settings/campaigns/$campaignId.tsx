@@ -10,15 +10,21 @@ import Button from "@/components/Button";
 import CampaignVariableMapper from "@/components/CampaignVariableMapper";
 import { useTranslation } from "@/hooks/useTranslation";
 import { useTemplates } from "@/queries/useTemplates";
+import { useAgent } from "@/queries/useAgents";
 import {
+  type Campaign,
   type CampaignVariableMapping,
+  useApproveCampaign,
   useCampaigns,
   useCustomFields,
   useDeleteCampaign,
   useEstimateCampaignCost,
+  useMyPermissions,
+  useRejectCampaign,
   useScheduleCampaign,
   useSegments,
   useSendTestCampaignMessage,
+  useSubmitCampaignForApproval,
   useUnscheduleCampaign,
   useUpdateCampaign,
 } from "@/queries/useCrm";
@@ -53,6 +59,10 @@ function EditCampaign() {
   const schedule = useScheduleCampaign();
   const unschedule = useUnscheduleCampaign();
   const sendTest = useSendTestCampaignMessage();
+  const { can } = useMyPermissions();
+  const submitForApproval = useSubmitCampaignForApproval();
+  const approve = useApproveCampaign();
+  const reject = useRejectCampaign();
 
   const [name, setName] = useState(campaign?.name ?? "");
   const [segmentId, setSegmentId] = useState(campaign?.segmentId ?? "");
@@ -61,6 +71,7 @@ function EditCampaign() {
   >(campaign?.variableMapping ?? []);
   const [localDate, setLocalDate] = useState("");
   const [localTime, setLocalTime] = useState("10:00");
+  const [rejectReason, setRejectReason] = useState("");
 
   if (!campaign) return null;
 
@@ -100,6 +111,15 @@ function EditCampaign() {
           <div className="text-[13px] text-muted-foreground">
             {t("Sends through")} {campaign.organizationAddress} ·{" "}
             {campaign.templateName} ({campaign.templateLanguage})
+          </div>
+
+          <div className="flex items-center gap-[8px] flex-wrap">
+            <ApprovalStatusBadge status={campaign.approvalStatus} t={t} />
+            {template?.category === "MARKETING" && (
+              <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full">
+                {t("Marketing — requires approval")}
+              </span>
+            )}
           </div>
 
           <label>
@@ -148,7 +168,10 @@ function EditCampaign() {
             remove.error ??
             schedule.error ??
             unschedule.error ??
-            sendTest.error) && (
+            sendTest.error ??
+            submitForApproval.error ??
+            approve.error ??
+            reject.error) && (
             <div className="text-destructive text-[13px]">
               {
                 (
@@ -156,7 +179,10 @@ function EditCampaign() {
                   remove.error ??
                   schedule.error ??
                   unschedule.error ??
-                  sendTest.error
+                  sendTest.error ??
+                  submitForApproval.error ??
+                  approve.error ??
+                  reject.error
                 )?.message
               }
             </div>
@@ -189,6 +215,78 @@ function EditCampaign() {
           </div>
 
           <div className="flex flex-col gap-[8px] mt-[12px]">
+            <div className="label">{t("Approval")}</div>
+
+            {campaign.approvalStatus === "approved" && (
+              <ApprovedBy agentId={campaign.approvedBy} t={t} />
+            )}
+
+            {campaign.approvalStatus === "rejected" &&
+              campaign.rejectionReason && (
+                <div className="text-[13px] text-destructive">
+                  {t("Rejected")}: {campaign.rejectionReason}
+                </div>
+              )}
+
+            {(campaign.approvalStatus === "draft" ||
+              campaign.approvalStatus === "rejected") && (
+              <Button
+                type="button"
+                className="primary"
+                disabled={!can("broadcasts.create")}
+                loading={submitForApproval.isPending}
+                onClick={() => submitForApproval.mutate(campaign.id)}
+              >
+                {t("Submit for approval")}
+              </Button>
+            )}
+
+            {campaign.approvalStatus === "pending" &&
+              can("broadcasts.approve") && (
+                <div className="flex flex-col gap-[8px]">
+                  <Button
+                    type="button"
+                    className="primary"
+                    loading={approve.isPending}
+                    onClick={() => approve.mutate(campaign.id)}
+                  >
+                    {t("Approve")}
+                  </Button>
+                  <div className="flex items-center gap-[8px] flex-wrap">
+                    <input
+                      type="text"
+                      className="text grow"
+                      placeholder={t("Reason for rejection")}
+                      value={rejectReason}
+                      onChange={(e) => setRejectReason(e.target.value)}
+                    />
+                    <Button
+                      type="button"
+                      className="destructive"
+                      disabled={!rejectReason.trim()}
+                      loading={reject.isPending}
+                      onClick={() =>
+                        reject.mutate(
+                          { id: campaign.id, reason: rejectReason.trim() },
+                          { onSuccess: () => setRejectReason("") },
+                        )
+                      }
+                    >
+                      {t("Reject")}
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+            {campaign.approvalStatus === "pending" &&
+              !can("broadcasts.approve") && (
+                <div className="text-[13px] text-muted-foreground">
+                  {t("Waiting for an admin or owner to approve.")}
+                </div>
+              )}
+          </div>
+
+          <div className="flex flex-col gap-[8px] mt-[12px]">
             <div className="label">{t("Schedule")}</div>
             {campaign.status === "scheduled" && campaign.scheduledAt ? (
               <div className="flex items-center gap-[8px]">
@@ -202,6 +300,10 @@ function EditCampaign() {
                 >
                   {t("Unschedule")}
                 </Button>
+              </div>
+            ) : campaign.approvalStatus !== "approved" ? (
+              <div className="text-[13px] text-muted-foreground">
+                {t("A campaign must be approved before it can be scheduled.")}
               </div>
             ) : (
               <div className="flex items-center gap-[8px] flex-wrap">
@@ -237,5 +339,49 @@ function EditCampaign() {
         </div>
       </SectionBody>
     </>
+  );
+}
+
+function ApprovalStatusBadge({
+  status,
+  t,
+}: {
+  status: Campaign["approvalStatus"];
+  t: (s: string) => string;
+}) {
+  const styles: Record<Campaign["approvalStatus"], string> = {
+    draft: "bg-muted text-muted-foreground",
+    pending: "bg-amber-500/20 text-amber-600",
+    approved: "bg-emerald-500/20 text-emerald-600",
+    rejected: "bg-destructive/20 text-destructive",
+  };
+  const labels: Record<Campaign["approvalStatus"], string> = {
+    draft: t("Draft"),
+    pending: t("Pending approval"),
+    approved: t("Approved"),
+    rejected: t("Rejected"),
+  };
+
+  return (
+    <span className={`text-xs px-2 py-0.5 rounded-full ${styles[status]}`}>
+      {labels[status]}
+    </span>
+  );
+}
+
+function ApprovedBy({
+  agentId,
+  t,
+}: {
+  agentId: string | null;
+  t: (s: string) => string;
+}) {
+  const { data: agent } = useAgent(agentId ?? "");
+  if (!agentId) return null;
+
+  return (
+    <div className="text-[13px] text-muted-foreground">
+      {t("Approved by")} {agent?.name ?? "…"}
+    </div>
   );
 }

@@ -2648,6 +2648,10 @@ export type Campaign = {
   variableMapping: CampaignVariableMapping[];
   status: "draft" | "scheduled";
   scheduledAt: string | null;
+  approvalStatus: "draft" | "pending" | "approved" | "rejected";
+  approvedBy: string | null;
+  approvedAt: string | null;
+  rejectionReason: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -2662,7 +2666,7 @@ export function useCampaigns() {
       await crm()
         .from("campaigns")
         .select(
-          "id, name, organization_address, template_name, template_language, segment_id, variable_mapping, status, scheduled_at, created_at, updated_at",
+          "id, name, organization_address, template_name, template_language, segment_id, variable_mapping, status, scheduled_at, approval_status, approved_by, approved_at, rejection_reason, created_at, updated_at",
         )
         .eq("organization_id", orgId!)
         .order("created_at", { ascending: false })
@@ -2680,6 +2684,10 @@ export function useCampaigns() {
           []) as unknown as CampaignVariableMapping[],
         status: c.status as Campaign["status"],
         scheduledAt: c.scheduled_at,
+        approvalStatus: c.approval_status as Campaign["approvalStatus"],
+        approvedBy: c.approved_by,
+        approvedAt: c.approved_at,
+        rejectionReason: c.rejection_reason,
         createdAt: c.created_at,
         updatedAt: c.updated_at,
       })),
@@ -2801,6 +2809,63 @@ export function useUnscheduleCampaign() {
     mutationFn: async (campaignId: string) =>
       await crm()
         .rpc("unschedule_campaign", { p_campaign_id: campaignId })
+        .throwOnError(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.campaigns(orgId),
+      });
+    },
+  });
+}
+
+// [crm] P4-05: approval workflow. Uniform for every campaign (no role-based
+// bypass) -- crm.schedule_campaign itself refuses unless approval_status =
+// 'approved', same as every other compliance gate in this app.
+export function useSubmitCampaignForApproval() {
+  const queryClient = useQueryClient();
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useMutation({
+    mutationFn: async (campaignId: string) =>
+      await crm()
+        .rpc("submit_campaign_for_approval", { p_campaign_id: campaignId })
+        .throwOnError(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.campaigns(orgId),
+      });
+    },
+  });
+}
+
+export function useApproveCampaign() {
+  const queryClient = useQueryClient();
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useMutation({
+    mutationFn: async (campaignId: string) =>
+      await crm()
+        .rpc("approve_campaign", { p_campaign_id: campaignId })
+        .throwOnError(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.campaigns(orgId),
+      });
+    },
+  });
+}
+
+export function useRejectCampaign() {
+  const queryClient = useQueryClient();
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useMutation({
+    mutationFn: async (c: { id: string; reason: string }) =>
+      await crm()
+        .rpc("reject_campaign", {
+          p_campaign_id: c.id,
+          p_reason: c.reason,
+        })
         .throwOnError(),
     onSuccess: () => {
       void queryClient.invalidateQueries({
