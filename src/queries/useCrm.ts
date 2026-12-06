@@ -2634,7 +2634,10 @@ export function useSegmentContacts(
 export type CampaignVariableMapping = {
   component: "header" | "body";
   index: number;
-  type: "fixed" | "field";
+  // [crm] P4-10: "tracked_link" -- its own `value` is a destination URL,
+  // not a literal or a field name. Resolved to a short, per-recipient
+  // redirect link at send time.
+  type: "fixed" | "field" | "tracked_link";
   value: string;
 };
 

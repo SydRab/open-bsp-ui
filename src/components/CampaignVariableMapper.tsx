@@ -120,13 +120,14 @@ export default function CampaignVariableMapper({
               value={entry?.type ?? "fixed"}
               onChange={(e) =>
                 updateSlot(slot.component, slot.index, {
-                  type: e.target.value as "fixed" | "field",
+                  type: e.target.value as "fixed" | "field" | "tracked_link",
                   value: "",
                 })
               }
             >
               <option value="fixed">{t("Fixed value")}</option>
               <option value="field">{t("Contact field")}</option>
+              <option value="tracked_link">{t("Tracked link")}</option>
             </select>
             {entry?.type === "field" ? (
               <select
@@ -145,6 +146,18 @@ export default function CampaignVariableMapper({
                   </option>
                 ))}
               </select>
+            ) : entry?.type === "tracked_link" ? (
+              <input
+                type="text"
+                className="text"
+                value={entry.value}
+                placeholder={t("https://your-destination-page.com")}
+                onChange={(e) =>
+                  updateSlot(slot.component, slot.index, {
+                    value: e.target.value,
+                  })
+                }
+              />
             ) : (
               <input
                 type="text"
@@ -158,6 +171,13 @@ export default function CampaignVariableMapper({
                 }
               />
             )}
+            {entry?.type === "tracked_link" ? (
+              <span className="text-[12px] text-muted-foreground w-full">
+                {t(
+                  "Each recipient gets their own short link, so clicks can be counted.",
+                )}
+              </span>
+            ) : null}
           </div>
         );
       })}
