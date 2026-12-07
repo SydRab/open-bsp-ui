@@ -19,6 +19,7 @@ import {
   Target,
   ListFilter,
   Megaphone,
+  Shuffle,
 } from "lucide-react";
 import { useMyPermissions } from "@/queries/useCrm";
 
@@ -140,6 +141,23 @@ function SettingsIndex() {
               })
             }
           />
+          {/* [crm] Teams & routing (P3-05b) */}
+          {can("teams.manage") && (
+            <SectionItem
+              title={t("Teams & routing")}
+              aside={
+                <div className="p-[8px]">
+                  <Shuffle className="w-[24px] h-[24px] text-muted-foreground" />
+                </div>
+              }
+              onClick={() =>
+                navigate({
+                  to: "/settings/teams",
+                  hash: (prevHash) => prevHash!,
+                })
+              }
+            />
+          )}
           {/* [crm] Pipeline catalogs: stages, qualities, drop reasons (P3-07b) */}
           {can("organization.manage") && (
             <SectionItem

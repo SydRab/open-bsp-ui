@@ -226,6 +226,15 @@ export const queryKeys = {
     // [crm] P4-10
     campaignClickStats: (campaignId: NullableId) =>
       ["crm", "campaign_click_stats", campaignId] as const,
+    // [crm] P3-05b
+    teams: (orgId: NullableId) => ["crm", orgId, "teams"] as const,
+    teamMemberships: (orgId: NullableId) =>
+      ["crm", orgId, "team_memberships"] as const,
+    team: (teamId: NullableId) => ["crm", "team", teamId] as const,
+    teamWorkingHours: (orgId: NullableId, teamId: NullableId) =>
+      ["crm", orgId, "team", teamId, "working_hours"] as const,
+    assignmentRules: (orgId: NullableId) =>
+      ["crm", orgId, "assignment_rules"] as const,
   },
   // [crm] Super-admin console (P1-10) — platform-wide, not scoped to the
   // active org, so no orgId prefix (except tenant-specific lookups).

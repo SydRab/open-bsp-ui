@@ -13,6 +13,8 @@ import {
   useMyPermissions,
   useRevokeCrmInvitation,
   useRoles,
+  useTeamMemberships,
+  useTeams,
 } from "@/queries/useCrm";
 import SectionItem from "@/components/SectionItem";
 import Avatar from "@/components/Avatar";
@@ -33,6 +35,8 @@ function ListMembers() {
   const { data: crmRoles } = useRoles();
   const { data: memberRoles } = useMemberRoles();
   const { data: invitationRoles } = useInvitationRoles();
+  const { data: teams } = useTeams();
+  const { data: teamMemberships } = useTeamMemberships();
   const { can } = useMyPermissions();
   const canInvite = can("members.invite");
 
@@ -45,6 +49,22 @@ function ListMembers() {
     const role = crmRoles?.find((r) => r.id === roleId);
     return role ? t(role.name) : tierNames[tier || "member"];
   };
+  const roleKey = (roleId: string | undefined) =>
+    crmRoles?.find((r) => r.id === roleId)?.key;
+
+  // [crm] P3-05b: a sales_rep/sales_manager with no team can't receive any
+  // routed lead -- shown as a visible warning, not quiet text, since with
+  // only one team in the org the auto-join trigger should normally have
+  // put them there already (10-20_triggers.sql, auto_join_default_team).
+  const needsTeamWarning = (agentId: string, role: string | undefined) =>
+    (role === "sales_rep" || role === "sales_manager") &&
+    // Exactly one team: the auto-join trigger should already cover a
+    // sales_rep (10-20_triggers.sql); zero teams means the feature hasn't
+    // been set up yet at all (the Teams & routing page's own empty state
+    // says so) -- the ambiguous case worth a per-member warning is
+    // specifically two or more teams with no team chosen for this member.
+    (teams?.length ?? 0) > 1 &&
+    !teamMemberships?.has(agentId);
 
   return (
     <>
@@ -70,14 +90,28 @@ function ListMembers() {
         {agents
           ?.filter((agent) => agent.user_id !== null)
           .map((agent) => {
-            const role = roleName(memberRoles?.get(agent.id), agent.role);
+            const roleId = memberRoles?.get(agent.id);
+            const role = roleName(roleId, agent.role);
             const isMe = agent.id === currentAgent?.id;
+            const team = teamMemberships?.get(agent.id);
+            const warnNoTeam = needsTeamWarning(agent.id, roleKey(roleId));
 
             return (
               <SectionItem
                 key={agent.id}
                 title={agent.name + (isMe ? ` (${t("you")})` : "")}
-                description={role}
+                description={
+                  <span>
+                    {role}
+                    {team && ` · ${team}`}
+                    {warnNoTeam && (
+                      <span className="text-destructive font-medium">
+                        {" · "}
+                        {t("No team")}
+                      </span>
+                    )}
+                  </span>
+                }
                 aside={
                   <Avatar
                     src={agent.picture}

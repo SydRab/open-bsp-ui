@@ -45,6 +45,7 @@ import { Route as AuthAdminAuditRouteImport } from './routes/_auth/admin/audit'
 import { Route as AuthAdminAdminsRouteImport } from './routes/_auth/admin/admins'
 import { Route as AuthAdminOrgIdRouteImport } from './routes/_auth/admin/$orgId'
 import { Route as AuthSettingsWebhooksIndexRouteImport } from './routes/_auth/settings/webhooks/index'
+import { Route as AuthSettingsTeamsIndexRouteImport } from './routes/_auth/settings/teams/index'
 import { Route as AuthSettingsSegmentsIndexRouteImport } from './routes/_auth/settings/segments/index'
 import { Route as AuthSettingsSecurityIndexRouteImport } from './routes/_auth/settings/security/index'
 import { Route as AuthSettingsRulesIndexRouteImport } from './routes/_auth/settings/rules/index'
@@ -64,6 +65,8 @@ import { Route as AuthIntegrationsWhatsappWebIndexRouteImport } from './routes/_
 import { Route as AuthIntegrationsInstagramIndexRouteImport } from './routes/_auth/integrations/instagram/index'
 import { Route as AuthSettingsWebhooksNewRouteImport } from './routes/_auth/settings/webhooks/new'
 import { Route as AuthSettingsWebhooksWebhookIdRouteImport } from './routes/_auth/settings/webhooks/$webhookId'
+import { Route as AuthSettingsTeamsNewRouteImport } from './routes/_auth/settings/teams/new'
+import { Route as AuthSettingsTeamsTeamIdRouteImport } from './routes/_auth/settings/teams/$teamId'
 import { Route as AuthSettingsSegmentsNewRouteImport } from './routes/_auth/settings/segments/new'
 import { Route as AuthSettingsSegmentsSegmentIdRouteImport } from './routes/_auth/settings/segments/$segmentId'
 import { Route as AuthSettingsRolesRoleIdRouteImport } from './routes/_auth/settings/roles/$roleId'
@@ -275,6 +278,11 @@ const AuthSettingsWebhooksIndexRoute =
     path: '/settings/webhooks/',
     getParentRoute: () => AuthRoute,
   } as any)
+const AuthSettingsTeamsIndexRoute = AuthSettingsTeamsIndexRouteImport.update({
+  id: '/settings/teams/',
+  path: '/settings/teams/',
+  getParentRoute: () => AuthRoute,
+} as any)
 const AuthSettingsSegmentsIndexRoute =
   AuthSettingsSegmentsIndexRouteImport.update({
     id: '/settings/segments/',
@@ -384,6 +392,16 @@ const AuthSettingsWebhooksWebhookIdRoute =
     path: '/settings/webhooks/$webhookId',
     getParentRoute: () => AuthRoute,
   } as any)
+const AuthSettingsTeamsNewRoute = AuthSettingsTeamsNewRouteImport.update({
+  id: '/settings/teams/new',
+  path: '/settings/teams/new',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthSettingsTeamsTeamIdRoute = AuthSettingsTeamsTeamIdRouteImport.update({
+  id: '/settings/teams/$teamId',
+  path: '/settings/teams/$teamId',
+  getParentRoute: () => AuthRoute,
+} as any)
 const AuthSettingsSegmentsNewRoute = AuthSettingsSegmentsNewRouteImport.update({
   id: '/settings/segments/new',
   path: '/settings/segments/new',
@@ -598,6 +616,8 @@ export interface FileRoutesByFullPath {
   '/settings/roles/$roleId': typeof AuthSettingsRolesRoleIdRoute
   '/settings/segments/$segmentId': typeof AuthSettingsSegmentsSegmentIdRoute
   '/settings/segments/new': typeof AuthSettingsSegmentsNewRoute
+  '/settings/teams/$teamId': typeof AuthSettingsTeamsTeamIdRoute
+  '/settings/teams/new': typeof AuthSettingsTeamsNewRoute
   '/settings/webhooks/$webhookId': typeof AuthSettingsWebhooksWebhookIdRoute
   '/settings/webhooks/new': typeof AuthSettingsWebhooksNewRoute
   '/integrations/instagram': typeof AuthIntegrationsInstagramIndexRoute
@@ -617,6 +637,7 @@ export interface FileRoutesByFullPath {
   '/settings/rules': typeof AuthSettingsRulesIndexRoute
   '/settings/security': typeof AuthSettingsSecurityIndexRoute
   '/settings/segments': typeof AuthSettingsSegmentsIndexRoute
+  '/settings/teams': typeof AuthSettingsTeamsIndexRoute
   '/settings/webhooks': typeof AuthSettingsWebhooksIndexRoute
   '/integrations/instagram/onboarding/$tokenId': typeof AuthIntegrationsInstagramOnboardingTokenIdRoute
   '/integrations/instagram/onboarding/new': typeof AuthIntegrationsInstagramOnboardingNewRoute
@@ -681,6 +702,8 @@ export interface FileRoutesByTo {
   '/settings/roles/$roleId': typeof AuthSettingsRolesRoleIdRoute
   '/settings/segments/$segmentId': typeof AuthSettingsSegmentsSegmentIdRoute
   '/settings/segments/new': typeof AuthSettingsSegmentsNewRoute
+  '/settings/teams/$teamId': typeof AuthSettingsTeamsTeamIdRoute
+  '/settings/teams/new': typeof AuthSettingsTeamsNewRoute
   '/settings/webhooks/$webhookId': typeof AuthSettingsWebhooksWebhookIdRoute
   '/settings/webhooks/new': typeof AuthSettingsWebhooksNewRoute
   '/integrations/instagram': typeof AuthIntegrationsInstagramIndexRoute
@@ -700,6 +723,7 @@ export interface FileRoutesByTo {
   '/settings/rules': typeof AuthSettingsRulesIndexRoute
   '/settings/security': typeof AuthSettingsSecurityIndexRoute
   '/settings/segments': typeof AuthSettingsSegmentsIndexRoute
+  '/settings/teams': typeof AuthSettingsTeamsIndexRoute
   '/settings/webhooks': typeof AuthSettingsWebhooksIndexRoute
   '/integrations/instagram/onboarding/$tokenId': typeof AuthIntegrationsInstagramOnboardingTokenIdRoute
   '/integrations/instagram/onboarding/new': typeof AuthIntegrationsInstagramOnboardingNewRoute
@@ -767,6 +791,8 @@ export interface FileRoutesById {
   '/_auth/settings/roles/$roleId': typeof AuthSettingsRolesRoleIdRoute
   '/_auth/settings/segments/$segmentId': typeof AuthSettingsSegmentsSegmentIdRoute
   '/_auth/settings/segments/new': typeof AuthSettingsSegmentsNewRoute
+  '/_auth/settings/teams/$teamId': typeof AuthSettingsTeamsTeamIdRoute
+  '/_auth/settings/teams/new': typeof AuthSettingsTeamsNewRoute
   '/_auth/settings/webhooks/$webhookId': typeof AuthSettingsWebhooksWebhookIdRoute
   '/_auth/settings/webhooks/new': typeof AuthSettingsWebhooksNewRoute
   '/_auth/integrations/instagram/': typeof AuthIntegrationsInstagramIndexRoute
@@ -786,6 +812,7 @@ export interface FileRoutesById {
   '/_auth/settings/rules/': typeof AuthSettingsRulesIndexRoute
   '/_auth/settings/security/': typeof AuthSettingsSecurityIndexRoute
   '/_auth/settings/segments/': typeof AuthSettingsSegmentsIndexRoute
+  '/_auth/settings/teams/': typeof AuthSettingsTeamsIndexRoute
   '/_auth/settings/webhooks/': typeof AuthSettingsWebhooksIndexRoute
   '/_auth/integrations/instagram/onboarding/$tokenId': typeof AuthIntegrationsInstagramOnboardingTokenIdRoute
   '/_auth/integrations/instagram/onboarding/new': typeof AuthIntegrationsInstagramOnboardingNewRoute
@@ -853,6 +880,8 @@ export interface FileRouteTypes {
     | '/settings/roles/$roleId'
     | '/settings/segments/$segmentId'
     | '/settings/segments/new'
+    | '/settings/teams/$teamId'
+    | '/settings/teams/new'
     | '/settings/webhooks/$webhookId'
     | '/settings/webhooks/new'
     | '/integrations/instagram'
@@ -872,6 +901,7 @@ export interface FileRouteTypes {
     | '/settings/rules'
     | '/settings/security'
     | '/settings/segments'
+    | '/settings/teams'
     | '/settings/webhooks'
     | '/integrations/instagram/onboarding/$tokenId'
     | '/integrations/instagram/onboarding/new'
@@ -936,6 +966,8 @@ export interface FileRouteTypes {
     | '/settings/roles/$roleId'
     | '/settings/segments/$segmentId'
     | '/settings/segments/new'
+    | '/settings/teams/$teamId'
+    | '/settings/teams/new'
     | '/settings/webhooks/$webhookId'
     | '/settings/webhooks/new'
     | '/integrations/instagram'
@@ -955,6 +987,7 @@ export interface FileRouteTypes {
     | '/settings/rules'
     | '/settings/security'
     | '/settings/segments'
+    | '/settings/teams'
     | '/settings/webhooks'
     | '/integrations/instagram/onboarding/$tokenId'
     | '/integrations/instagram/onboarding/new'
@@ -1021,6 +1054,8 @@ export interface FileRouteTypes {
     | '/_auth/settings/roles/$roleId'
     | '/_auth/settings/segments/$segmentId'
     | '/_auth/settings/segments/new'
+    | '/_auth/settings/teams/$teamId'
+    | '/_auth/settings/teams/new'
     | '/_auth/settings/webhooks/$webhookId'
     | '/_auth/settings/webhooks/new'
     | '/_auth/integrations/instagram/'
@@ -1040,6 +1075,7 @@ export interface FileRouteTypes {
     | '/_auth/settings/rules/'
     | '/_auth/settings/security/'
     | '/_auth/settings/segments/'
+    | '/_auth/settings/teams/'
     | '/_auth/settings/webhooks/'
     | '/_auth/integrations/instagram/onboarding/$tokenId'
     | '/_auth/integrations/instagram/onboarding/new'
@@ -1322,6 +1358,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSettingsWebhooksIndexRouteImport
       parentRoute: typeof AuthRoute
     }
+    '/_auth/settings/teams/': {
+      id: '/_auth/settings/teams/'
+      path: '/settings/teams'
+      fullPath: '/settings/teams'
+      preLoaderRoute: typeof AuthSettingsTeamsIndexRouteImport
+      parentRoute: typeof AuthRoute
+    }
     '/_auth/settings/segments/': {
       id: '/_auth/settings/segments/'
       path: '/settings/segments'
@@ -1453,6 +1496,20 @@ declare module '@tanstack/react-router' {
       path: '/settings/webhooks/$webhookId'
       fullPath: '/settings/webhooks/$webhookId'
       preLoaderRoute: typeof AuthSettingsWebhooksWebhookIdRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/settings/teams/new': {
+      id: '/_auth/settings/teams/new'
+      path: '/settings/teams/new'
+      fullPath: '/settings/teams/new'
+      preLoaderRoute: typeof AuthSettingsTeamsNewRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/settings/teams/$teamId': {
+      id: '/_auth/settings/teams/$teamId'
+      path: '/settings/teams/$teamId'
+      fullPath: '/settings/teams/$teamId'
+      preLoaderRoute: typeof AuthSettingsTeamsTeamIdRouteImport
       parentRoute: typeof AuthRoute
     }
     '/_auth/settings/segments/new': {
@@ -1711,6 +1768,8 @@ interface AuthRouteChildren {
   AuthSettingsRolesRoleIdRoute: typeof AuthSettingsRolesRoleIdRoute
   AuthSettingsSegmentsSegmentIdRoute: typeof AuthSettingsSegmentsSegmentIdRoute
   AuthSettingsSegmentsNewRoute: typeof AuthSettingsSegmentsNewRoute
+  AuthSettingsTeamsTeamIdRoute: typeof AuthSettingsTeamsTeamIdRoute
+  AuthSettingsTeamsNewRoute: typeof AuthSettingsTeamsNewRoute
   AuthSettingsWebhooksWebhookIdRoute: typeof AuthSettingsWebhooksWebhookIdRoute
   AuthSettingsWebhooksNewRoute: typeof AuthSettingsWebhooksNewRoute
   AuthIntegrationsInstagramIndexRoute: typeof AuthIntegrationsInstagramIndexRoute
@@ -1730,6 +1789,7 @@ interface AuthRouteChildren {
   AuthSettingsRulesIndexRoute: typeof AuthSettingsRulesIndexRoute
   AuthSettingsSecurityIndexRoute: typeof AuthSettingsSecurityIndexRoute
   AuthSettingsSegmentsIndexRoute: typeof AuthSettingsSegmentsIndexRoute
+  AuthSettingsTeamsIndexRoute: typeof AuthSettingsTeamsIndexRoute
   AuthSettingsWebhooksIndexRoute: typeof AuthSettingsWebhooksIndexRoute
   AuthIntegrationsInstagramOnboardingTokenIdRoute: typeof AuthIntegrationsInstagramOnboardingTokenIdRoute
   AuthIntegrationsInstagramOnboardingNewRoute: typeof AuthIntegrationsInstagramOnboardingNewRoute
@@ -1784,6 +1844,8 @@ const AuthRouteChildren: AuthRouteChildren = {
   AuthSettingsRolesRoleIdRoute: AuthSettingsRolesRoleIdRoute,
   AuthSettingsSegmentsSegmentIdRoute: AuthSettingsSegmentsSegmentIdRoute,
   AuthSettingsSegmentsNewRoute: AuthSettingsSegmentsNewRoute,
+  AuthSettingsTeamsTeamIdRoute: AuthSettingsTeamsTeamIdRoute,
+  AuthSettingsTeamsNewRoute: AuthSettingsTeamsNewRoute,
   AuthSettingsWebhooksWebhookIdRoute: AuthSettingsWebhooksWebhookIdRoute,
   AuthSettingsWebhooksNewRoute: AuthSettingsWebhooksNewRoute,
   AuthIntegrationsInstagramIndexRoute: AuthIntegrationsInstagramIndexRoute,
@@ -1803,6 +1865,7 @@ const AuthRouteChildren: AuthRouteChildren = {
   AuthSettingsRulesIndexRoute: AuthSettingsRulesIndexRoute,
   AuthSettingsSecurityIndexRoute: AuthSettingsSecurityIndexRoute,
   AuthSettingsSegmentsIndexRoute: AuthSettingsSegmentsIndexRoute,
+  AuthSettingsTeamsIndexRoute: AuthSettingsTeamsIndexRoute,
   AuthSettingsWebhooksIndexRoute: AuthSettingsWebhooksIndexRoute,
   AuthIntegrationsInstagramOnboardingTokenIdRoute:
     AuthIntegrationsInstagramOnboardingTokenIdRoute,

@@ -3128,3 +3128,421 @@ export function useCampaignDeadLetters(
       ["sending", "paused", "completed", "canceled"].includes(status ?? ""),
   });
 }
+
+// Teams & routing (P3-05b) ----------------------------------------------------------
+
+export type Team = {
+  id: string;
+  name: string;
+  managerAgentId: string | null;
+  createdAt: string;
+};
+
+export type TeamMember = {
+  teamId: string;
+  agentId: string;
+  weight: number;
+  isAvailable: boolean;
+};
+
+/** Every team in the org, for the list page -- members loaded separately
+ * per team (useTeam) so this stays cheap. */
+export function useTeams() {
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useQuery({
+    queryKey: queryKeys.crm.teams(orgId),
+    queryFn: async () =>
+      await crm()
+        .from("teams")
+        .select("id, name, manager_agent_id, created_at")
+        .eq("organization_id", orgId!)
+        .order("created_at")
+        .throwOnError(),
+    enabled: !!orgId,
+    select: (data): Team[] =>
+      data.data.map((t) => ({
+        id: t.id,
+        name: t.name,
+        managerAgentId: t.manager_agent_id,
+        createdAt: t.created_at,
+      })),
+  });
+}
+
+/** One team's membership (weight, availability) -- the detail page's main
+ * data; the team's own name/manager come from useTeams' cached list. */
+export function useTeam(teamId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.crm.team(teamId),
+    queryFn: async () =>
+      await crm()
+        .from("team_members")
+        .select("team_id, agent_id, weight, is_available")
+        .eq("team_id", teamId!)
+        .throwOnError(),
+    enabled: !!teamId,
+    select: (data): TeamMember[] =>
+      data.data.map((m) => ({
+        teamId: m.team_id,
+        agentId: m.agent_id,
+        weight: m.weight,
+        isAvailable: m.is_available,
+      })),
+  });
+}
+
+/** agent_id -> team name, for every team in the org. Used by the Members
+ * page to show (or warn about the absence of) a rep's team at a glance,
+ * without a per-team query. */
+export function useTeamMemberships() {
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useQuery({
+    queryKey: queryKeys.crm.teamMemberships(orgId),
+    queryFn: async () =>
+      await crm()
+        .from("team_members")
+        .select("agent_id, teams(name)")
+        .eq("organization_id", orgId!)
+        .throwOnError(),
+    enabled: !!orgId,
+    select: (data) =>
+      new Map<string, string>(
+        data.data.map((m) => [m.agent_id, m.teams!.name]),
+      ),
+  });
+}
+
+export function useCreateTeam() {
+  const queryClient = useQueryClient();
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useMutation({
+    mutationFn: async (name: string) => {
+      if (!orgId) throw new Error("No active organization");
+      const { data } = await crm()
+        .rpc("create_team", { p_organization_id: orgId, p_name: name })
+        .throwOnError();
+      return data as string;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.teams(orgId),
+      });
+    },
+  });
+}
+
+export function useRenameTeam() {
+  const queryClient = useQueryClient();
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useMutation({
+    mutationFn: async (vars: { teamId: string; name: string }) =>
+      await crm()
+        .rpc("rename_team", { p_team_id: vars.teamId, p_name: vars.name })
+        .throwOnError(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.teams(orgId),
+      });
+    },
+  });
+}
+
+export function useDeleteTeam() {
+  const queryClient = useQueryClient();
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useMutation({
+    mutationFn: async (teamId: string) =>
+      await crm().rpc("delete_team", { p_team_id: teamId }).throwOnError(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.teams(orgId),
+      });
+    },
+  });
+}
+
+export function useSetTeamMember() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (vars: {
+      teamId: string;
+      agentId: string;
+      member: boolean;
+    }) =>
+      await crm()
+        .rpc("set_team_member", {
+          p_team_id: vars.teamId,
+          p_agent_id: vars.agentId,
+          p_member: vars.member,
+        })
+        .throwOnError(),
+    onSuccess: (_data, vars) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.team(vars.teamId),
+      });
+    },
+  });
+}
+
+export function useSetTeamMemberWeight() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (vars: {
+      teamId: string;
+      agentId: string;
+      weight: number;
+    }) =>
+      await crm()
+        .rpc("set_team_member_weight", {
+          p_team_id: vars.teamId,
+          p_agent_id: vars.agentId,
+          p_weight: vars.weight,
+        })
+        .throwOnError(),
+    onSuccess: (_data, vars) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.team(vars.teamId),
+      });
+    },
+  });
+}
+
+/** null clears the manager. Requires the agent to already be a team
+ * member (crm.set_team_manager raises otherwise). */
+export function useSetTeamManager() {
+  const queryClient = useQueryClient();
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useMutation({
+    mutationFn: async (vars: { teamId: string; agentId: string | null }) =>
+      await crm()
+        .rpc("set_team_manager", {
+          p_team_id: vars.teamId,
+          p_agent_id: vars.agentId as unknown as string,
+        })
+        .throwOnError(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.teams(orgId),
+      });
+    },
+  });
+}
+
+/** A member can always toggle their own availability; teams.manage is
+ * needed to toggle someone else's (enforced by the database either way). */
+export function useSetTeamMemberAvailability() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (vars: {
+      teamId: string;
+      agentId: string;
+      available: boolean;
+    }) =>
+      await crm()
+        .rpc("set_team_member_availability", {
+          p_team_id: vars.teamId,
+          p_agent_id: vars.agentId,
+          p_available: vars.available,
+        })
+        .throwOnError(),
+    onSuccess: (_data, vars) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.team(vars.teamId),
+      });
+    },
+  });
+}
+
+export type AssignmentRule = {
+  id: string;
+  teamId: string;
+  matchLanguage: "en" | "hi" | null;
+  matchSource: "ctwa_ad" | "ctwa_post" | "organic" | "manual" | null;
+  matchCampaignRef: string | null;
+  sortOrder: number;
+  isActive: boolean;
+};
+
+/** Every routing rule in the org, across all teams -- sorted the same way
+ * crm._match_assignment_rule evaluates them (lowest sort_order first). */
+export function useAssignmentRules() {
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useQuery({
+    queryKey: queryKeys.crm.assignmentRules(orgId),
+    queryFn: async () =>
+      await crm()
+        .from("assignment_rules")
+        .select(
+          "id, team_id, match_language, match_source, match_campaign_ref, sort_order, is_active",
+        )
+        .eq("organization_id", orgId!)
+        .order("sort_order")
+        .throwOnError(),
+    enabled: !!orgId,
+    select: (data): AssignmentRule[] =>
+      data.data.map((r) => ({
+        id: r.id,
+        teamId: r.team_id,
+        matchLanguage: r.match_language as AssignmentRule["matchLanguage"],
+        matchSource: r.match_source as AssignmentRule["matchSource"],
+        matchCampaignRef: r.match_campaign_ref,
+        sortOrder: r.sort_order,
+        isActive: r.is_active,
+      })),
+  });
+}
+
+export function useCreateAssignmentRule() {
+  const queryClient = useQueryClient();
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useMutation({
+    mutationFn: async (vars: {
+      teamId: string;
+      matchLanguage: string | null;
+      matchSource: string | null;
+      matchCampaignRef: string | null;
+    }) => {
+      if (!orgId) throw new Error("No active organization");
+      const { data } = await crm()
+        .rpc("set_assignment_rule", {
+          p_organization_id: orgId,
+          p_team_id: vars.teamId,
+          p_match_language: vars.matchLanguage as unknown as string,
+          p_match_source: vars.matchSource as unknown as string,
+          p_match_campaign_ref: vars.matchCampaignRef as unknown as string,
+        })
+        .throwOnError();
+      return data as string;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.assignmentRules(orgId),
+      });
+    },
+  });
+}
+
+export function useUpdateAssignmentRule() {
+  const queryClient = useQueryClient();
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useMutation({
+    mutationFn: async (vars: {
+      id: string;
+      teamId: string;
+      matchLanguage: string | null;
+      matchSource: string | null;
+      matchCampaignRef: string | null;
+      sortOrder: number;
+      isActive: boolean;
+    }) =>
+      await crm()
+        .rpc("update_assignment_rule", {
+          p_id: vars.id,
+          p_team_id: vars.teamId,
+          p_match_language: vars.matchLanguage as unknown as string,
+          p_match_source: vars.matchSource as unknown as string,
+          p_match_campaign_ref: vars.matchCampaignRef as unknown as string,
+          p_sort_order: vars.sortOrder,
+          p_is_active: vars.isActive,
+        })
+        .throwOnError(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.assignmentRules(orgId),
+      });
+    },
+  });
+}
+
+export function useDeleteAssignmentRule() {
+  const queryClient = useQueryClient();
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useMutation({
+    mutationFn: async (id: string) =>
+      await crm().rpc("delete_assignment_rule", { p_id: id }).throwOnError(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.assignmentRules(orgId),
+      });
+    },
+  });
+}
+
+export type TeamWorkingHours = { days: string[]; start: string; end: string };
+
+/** The team's own override of assignment.working_hours, or null if it has
+ * none (falls back to the tenant default / platform default elsewhere). */
+export function useTeamWorkingHours(teamId: string | undefined) {
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useQuery({
+    queryKey: queryKeys.crm.teamWorkingHours(orgId, teamId),
+    queryFn: async () =>
+      await crm()
+        .from("setting_values")
+        .select("value")
+        .eq("organization_id", orgId!)
+        .eq("setting_key", "assignment.working_hours")
+        .eq("scope", "team")
+        .eq("team_id", teamId!)
+        .maybeSingle()
+        .throwOnError(),
+    enabled: !!orgId && !!teamId,
+    select: (data): TeamWorkingHours | null =>
+      (data.data?.value as unknown as TeamWorkingHours) ?? null,
+  });
+}
+
+/** null clears the team's override (crm.reset_setting), back to whatever
+ * the tenant/platform default resolves to. */
+export function useSaveTeamWorkingHours() {
+  const queryClient = useQueryClient();
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useMutation({
+    mutationFn: async (vars: {
+      teamId: string;
+      value: TeamWorkingHours | null;
+    }) => {
+      if (!orgId) throw new Error("No active organization");
+      if (vars.value === null) {
+        await crm()
+          .rpc("reset_setting", {
+            p_organization_id: orgId,
+            p_key: "assignment.working_hours",
+            p_scope: "team",
+            p_target: vars.teamId,
+          })
+          .throwOnError();
+      } else {
+        await crm()
+          .rpc("set_setting", {
+            p_organization_id: orgId,
+            p_key: "assignment.working_hours",
+            p_value: vars.value as unknown as Json,
+            p_scope: "team",
+            p_target: vars.teamId,
+          })
+          .throwOnError();
+      }
+    },
+    onSuccess: (_data, vars) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.teamWorkingHours(orgId, vars.teamId),
+      });
+    },
+  });
+}
