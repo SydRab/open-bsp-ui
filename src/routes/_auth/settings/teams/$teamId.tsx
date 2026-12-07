@@ -10,6 +10,7 @@ import Button from "@/components/Button";
 import Switch from "@/components/Switch";
 import Avatar from "@/components/Avatar";
 import { useTranslation } from "@/hooks/useTranslation";
+import { draftField } from "@/utils/draftField";
 import { useCurrentAgent, useCurrentAgents } from "@/queries/useAgents";
 import {
   type AssignmentRule,
@@ -71,7 +72,10 @@ function TeamDetail() {
   const setAvailability = useSetTeamMemberAvailability();
   const setManager = useSetTeamManager();
 
-  const [name, setName] = useState(team?.name ?? "");
+  // Only the user's edit lives in state: on a hard refresh `team` loads after
+  // the first render, and seeding state from it left the field blank.
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const name = draftField(nameDraft, team?.name);
   const [addAgentId, setAddAgentId] = useState("");
 
   const { data: workingHours } = useTeamWorkingHours(teamId);
@@ -123,17 +127,20 @@ function TeamDetail() {
               <input
                 type="text"
                 className="text"
-                value={name}
+                value={name.value}
                 disabled={!canManage}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => setNameDraft(e.target.value)}
               />
-              {name.trim() !== team.name && (
+              {name.dirty && (
                 <Button
                   type="button"
-                  disabled={!name.trim()}
+                  disabled={!name.valid}
                   loading={rename.isPending}
                   onClick={() =>
-                    rename.mutate({ teamId: team.id, name: name.trim() })
+                    rename.mutate(
+                      { teamId: team.id, name: name.value.trim() },
+                      { onSuccess: () => setNameDraft(null) },
+                    )
                   }
                 >
                   {t("Save")}
@@ -179,73 +186,83 @@ function TeamDetail() {
             const isSelf = m.agentId === currentAgent?.id;
             const canToggleAvailability = canManage || isSelf;
             return (
+              // Two lines: the settings panel is ~300px wide, so name + weight +
+              // availability + remove on one line squeezed the name to zero.
               <div
                 key={m.agentId}
-                className="flex items-center gap-[12px] py-[6px] border-b border-border last:border-0"
+                className="flex flex-col gap-[6px] py-[8px] border-b border-border last:border-0"
               >
-                <Avatar
-                  src={agents?.find((a) => a.id === m.agentId)?.picture ?? null}
-                  fallback={agentName(m.agentId).substring(0, 2).toUpperCase()}
-                  size={32}
-                  className="bg-muted text-muted-foreground"
-                />
-                <div className="flex-1 min-w-0 truncate text-[14px]">
-                  {agentName(m.agentId)}
-                  {m.agentId === team.managerAgentId && ` (${t("manager")})`}
-                </div>
+                <div className="flex items-center gap-[12px]">
+                  <Avatar
+                    src={
+                      agents?.find((a) => a.id === m.agentId)?.picture ?? null
+                    }
+                    fallback={agentName(m.agentId)
+                      .substring(0, 2)
+                      .toUpperCase()}
+                    size={32}
+                    className="shrink-0 bg-muted text-muted-foreground"
+                  />
+                  <div className="flex-1 min-w-0 truncate text-[14px]">
+                    {agentName(m.agentId)}
+                    {m.agentId === team.managerAgentId && ` (${t("manager")})`}
+                  </div>
 
-                <label className="flex items-center gap-[6px] text-[13px] text-muted-foreground">
-                  {t("Weight")}
-                  <input
-                    type="number"
-                    min={1}
-                    className="text w-[56px]"
-                    disabled={!canManage}
-                    defaultValue={m.weight}
-                    onBlur={(e) => {
-                      const w = parseInt(e.target.value, 10);
-                      if (w > 0 && w !== m.weight) {
-                        setWeight.mutate({
+                  {canManage && (
+                    <button
+                      type="button"
+                      className="p-[6px] rounded-full hover:bg-muted text-muted-foreground"
+                      title={t("Remove from team")}
+                      onClick={() =>
+                        setMember.mutate({
                           teamId: team.id,
                           agentId: m.agentId,
-                          weight: w,
-                        });
+                          member: false,
+                        })
                       }
-                    }}
-                  />
-                </label>
+                    >
+                      <X className="w-[16px] h-[16px]" />
+                    </button>
+                  )}
+                </div>
 
-                <label className="flex items-center gap-[6px] text-[13px] text-muted-foreground">
-                  {m.isAvailable ? t("Available") : t("Unavailable")}
-                  <Switch
-                    checked={m.isAvailable}
-                    disabled={!canToggleAvailability}
-                    onCheckedChange={(available) =>
-                      setAvailability.mutate({
-                        teamId: team.id,
-                        agentId: m.agentId,
-                        available,
-                      })
-                    }
-                  />
-                </label>
+                <div className="flex items-center gap-[16px] pl-[44px]">
+                  <label className="flex items-center gap-[6px] text-[13px] text-muted-foreground">
+                    {t("Weight")}
+                    <input
+                      type="number"
+                      min={1}
+                      className="text w-[56px]"
+                      disabled={!canManage}
+                      defaultValue={m.weight}
+                      onBlur={(e) => {
+                        const w = parseInt(e.target.value, 10);
+                        if (w > 0 && w !== m.weight) {
+                          setWeight.mutate({
+                            teamId: team.id,
+                            agentId: m.agentId,
+                            weight: w,
+                          });
+                        }
+                      }}
+                    />
+                  </label>
 
-                {canManage && (
-                  <button
-                    type="button"
-                    className="p-[6px] rounded-full hover:bg-muted text-muted-foreground"
-                    title={t("Remove from team")}
-                    onClick={() =>
-                      setMember.mutate({
-                        teamId: team.id,
-                        agentId: m.agentId,
-                        member: false,
-                      })
-                    }
-                  >
-                    <X className="w-[16px] h-[16px]" />
-                  </button>
-                )}
+                  <label className="flex items-center gap-[6px] text-[13px] text-muted-foreground">
+                    {m.isAvailable ? t("Available") : t("Unavailable")}
+                    <Switch
+                      checked={m.isAvailable}
+                      disabled={!canToggleAvailability}
+                      onCheckedChange={(available) =>
+                        setAvailability.mutate({
+                          teamId: team.id,
+                          agentId: m.agentId,
+                          available,
+                        })
+                      }
+                    />
+                  </label>
+                </div>
               </div>
             );
           })}
