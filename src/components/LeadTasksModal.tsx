@@ -59,7 +59,7 @@ export default function LeadTasksModal({
         {templateApproved === false && (
           <div className="text-[12px] text-muted-foreground bg-muted rounded-lg p-[8px]">
             {t(
-              "WhatsApp reminders need an approved template -- check Message templates.",
+              "WhatsApp reminders need an approved template — check Message templates.",
             )}
           </div>
         )}

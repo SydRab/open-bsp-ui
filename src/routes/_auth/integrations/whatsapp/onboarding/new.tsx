@@ -67,7 +67,7 @@ function NewOnboardingToken() {
           <fieldset disabled={!isAdmin} className="contents">
             <p className="text-muted-foreground text-[14px]">
               {t(
-                "Generate a link for a third party to connect their WhatsApp number to your organization. They don't need an OpenBSP account or to be a member of your organization.",
+                "Generate a link for a third party to connect their WhatsApp number to your organization. They don't need an Trader Growth Labs CRM account or to be a member of your organization.",
               )}
             </p>
 
@@ -104,7 +104,7 @@ function NewOnboardingToken() {
               />
               <div className="text-muted-foreground text-[12px] mt-[4px]">
                 {t(
-                  "If you set this, this account's message webhooks are sent directly to your app instead of to OpenBSP.",
+                  "If you set this, this account's message webhooks are sent directly to your app instead of to Trader Growth Labs CRM.",
                 )}
               </div>
             </label>

@@ -59,7 +59,7 @@ export default function LeadTrialModal({
         {templateApproved === false && (
           <div className="text-[12px] text-muted-foreground bg-muted rounded-lg p-[8px]">
             {t(
-              "WhatsApp reminders need an approved template -- check Message templates.",
+              "WhatsApp reminders need an approved template — check Message templates.",
             )}
           </div>
         )}
@@ -83,7 +83,7 @@ export default function LeadTrialModal({
           {(slots ?? []).length === 0 && (
             <div className="text-[12px] text-muted-foreground">
               {t(
-                "No slots available -- set up the trial schedule in Rules & modules.",
+                "No slots available — set up the trial schedule in Rules & modules.",
               )}
             </div>
           )}

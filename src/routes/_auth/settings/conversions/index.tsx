@@ -69,7 +69,7 @@ function ConversionSettings() {
           </div>
           <div className="text-[13px] text-muted-foreground">
             {t(
-              "Which event is reported to Meta when a lead reaches a status or stage -- ad-sourced leads only.",
+              "Which event is reported to Meta when a lead reaches a status or stage — ad-sourced leads only.",
             )}
           </div>
 

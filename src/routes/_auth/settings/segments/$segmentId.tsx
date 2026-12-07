@@ -81,8 +81,8 @@ function EditSegment() {
 
           <div className="text-[13px] text-muted-foreground">
             {segment.type === "static"
-              ? t("Static -- a frozen list you refresh manually")
-              : t("Dynamic -- always up to date")}
+              ? t("Static — a frozen list you refresh manually")
+              : t("Dynamic — always up to date")}
           </div>
 
           <div className="flex flex-col gap-[6px]">

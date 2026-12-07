@@ -569,7 +569,7 @@ export default function TemplateEditor({
           {attachDisclaimer && !disclaimerText && (
             <p className="text-xs text-destructive -mt-[8px]">
               {t(
-                "No disclaimer is set for this language yet -- set one under Settings > Disclaimer.",
+                "No disclaimer is set for this language yet — set one under Settings > Disclaimer.",
               )}
             </p>
           )}

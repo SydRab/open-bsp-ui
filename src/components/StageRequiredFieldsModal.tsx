@@ -48,7 +48,7 @@ export default function StageRequiredFieldsModal({
         {dealFields.length === 0 ? (
           <p className="text-[14px] text-muted-foreground">
             {t(
-              "There are no deal fields to choose from yet -- create them in Custom fields.",
+              "There are no deal fields to choose from yet — create them in Custom fields.",
             )}
           </p>
         ) : (

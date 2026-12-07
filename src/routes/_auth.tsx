@@ -18,7 +18,11 @@ import { useCurrentAgents } from "@/queries/useAgents";
 import StatsCenter from "@/components/stats/StatsCenter";
 // [crm] Suspended / pending-deletion banner (P1-01).
 import OrgStatusBanner from "@/components/OrgStatusBanner";
-import { useMyOrgStatuses, useNeedsMfaStepUp } from "@/queries/useCrm";
+import {
+  useMyOrgStatuses,
+  useMyPermissions,
+  useNeedsMfaStepUp,
+} from "@/queries/useCrm";
 // [crm] Branding tokens (P1-11): applies the org's color live, no UI of its own.
 import BrandingProvider from "@/components/BrandingProvider";
 // [crm] 2FA step-up banner (P1-11).
@@ -45,6 +49,9 @@ function AppLayout() {
   const activeOrgId = useBoundStore((state) => state.ui.activeOrgId);
   const { data: agents } = useCurrentAgents();
   const hasAiAgents = agents?.some((a) => a.user_id === null);
+  // [crm] Pre-pilot polish: the empty-state cards only offer what the member
+  // is allowed to do (same permissions as the side menu).
+  const { can } = useMyPermissions();
   const activeConvId = useBoundStore((state) => state.ui.activeConvId);
   const setActiveConv = useBoundStore((state) => state.ui.setActiveConv);
   const location = useLocation();
@@ -151,25 +158,27 @@ function AppLayout() {
             )}
             {activeOrgId && (
               <>
-                {!hasAiAgents && (
+                {!hasAiAgents && can("ai_agents.manage") && (
                   <ActionCard
                     icon={<Bot className="w-[24px] h-[24px]" />}
                     title={t("Create agent")}
                     to="/agents/new"
                   />
                 )}
-                {hasAiAgents && (
+                {hasAiAgents && can("messages.send") && (
                   <ActionCard
                     icon={<MessageSquarePlus className="w-[24px] h-[24px]" />}
                     title={t("Start conversation")}
                     to="/conversations/new"
                   />
                 )}
-                <ActionCard
-                  icon={<Settings className="w-[24px] h-[24px]" />}
-                  title={t("Configure WhatsApp")}
-                  to="/integrations/whatsapp/new"
-                />
+                {can("integrations.manage") && (
+                  <ActionCard
+                    icon={<Settings className="w-[24px] h-[24px]" />}
+                    title={t("Configure WhatsApp")}
+                    to="/integrations/whatsapp/new"
+                  />
+                )}
               </>
             )}
           </div>

@@ -463,7 +463,7 @@ function PipelineBoard() {
     if (blocked) {
       setBulkError(
         t(
-          "One or more selected leads are missing a required field for that stage -- move them one at a time to fill it in.",
+          "One or more selected leads are missing a required field for that stage — move them one at a time to fill it in.",
         ),
       );
       return;

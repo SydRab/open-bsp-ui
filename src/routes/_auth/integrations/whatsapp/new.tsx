@@ -76,7 +76,7 @@ function WhatsAppNew() {
               <div className="instructions">
                 <p>
                   {t(
-                    "Overriding the callback URL is useful to bypass OpenBSP and receive raw webhooks at the endpoint you specify. OpenBSP will keep receiving account and template events (these cannot be redirected), but it will not receive any messages.",
+                    "Overriding the callback URL is useful to bypass Trader Growth Labs CRM and receive raw webhooks at the endpoint you specify. Trader Growth Labs CRM will keep receiving account and template events (these cannot be redirected), but it will not receive any messages.",
                   )}
                 </p>
               </div>

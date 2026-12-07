@@ -80,7 +80,7 @@ export default function ContactActivity({
         </div>
       ) : (
         <div className="text-[13px] text-muted-foreground">
-          {t("No lead yet -- nothing more to show.")}
+          {t("No lead yet — nothing more to show.")}
         </div>
       )}
     </div>

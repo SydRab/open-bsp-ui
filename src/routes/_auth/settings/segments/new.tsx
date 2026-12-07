@@ -55,10 +55,10 @@ function NewSegment() {
               onChange={(e) => setType(e.target.value as Segment["type"])}
             >
               <option value="dynamic">
-                {t("Dynamic -- always up to date")}
+                {t("Dynamic — always up to date")}
               </option>
               <option value="static">
-                {t("Static -- a frozen list you refresh manually")}
+                {t("Static — a frozen list you refresh manually")}
               </option>
             </select>
           </label>

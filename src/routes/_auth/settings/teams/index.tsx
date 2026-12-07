@@ -75,7 +75,7 @@ function ListTeams() {
               description={[
                 manager ? `${t("Manager")}: ${manager}` : t("No manager set"),
                 teamRules.length > 0
-                  ? `${teamRules.length} ${t("rules")}`
+                  ? `${teamRules.length} ${teamRules.length === 1 ? t("rule") : t("rules")}`
                   : null,
               ]
                 .filter(Boolean)

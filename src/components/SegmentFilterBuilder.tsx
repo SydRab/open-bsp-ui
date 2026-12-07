@@ -297,7 +297,7 @@ export default function SegmentFilterBuilder({
     <div className="flex flex-col gap-[10px]">
       {rows.length === 0 && (
         <div className="text-[13px] text-muted-foreground px-[2px]">
-          {t("No conditions yet -- matches every contact.")}
+          {t("No conditions yet — matches every contact.")}
         </div>
       )}
 

@@ -11,6 +11,8 @@ import Switch from "@/components/Switch";
 import Avatar from "@/components/Avatar";
 import { useTranslation } from "@/hooks/useTranslation";
 import { draftField } from "@/utils/draftField";
+import { workingHoursDirty } from "@/utils/workingHours";
+import UnsavedChangesGuard from "@/components/UnsavedChangesGuard";
 import { useCurrentAgent, useCurrentAgents } from "@/queries/useAgents";
 import {
   type AssignmentRule,
@@ -82,6 +84,10 @@ function TeamDetail() {
   const saveHours = useSaveTeamWorkingHours();
   const [hoursDraft, setHoursDraft] = useState<TeamWorkingHours | null>(null);
   const hours = hoursDraft ?? workingHours ?? DEFAULT_HOURS;
+  // Pre-pilot polish: name and working hours are the two draft-then-Save
+  // fields on this page; everything else saves on change.
+  const hasUnsavedEdits =
+    name.dirty || workingHoursDirty(hoursDraft, workingHours ?? DEFAULT_HOURS);
 
   const { data: rules } = useAssignmentRules();
   const teamRules = (rules ?? [])
@@ -102,6 +108,7 @@ function TeamDetail() {
 
   return (
     <>
+      <UnsavedChangesGuard when={hasUnsavedEdits} />
       <SectionHeader
         title={team.name}
         onDelete={
@@ -248,7 +255,9 @@ function TeamDetail() {
                     />
                   </label>
 
-                  <label className="flex items-center gap-[6px] text-[13px] text-muted-foreground">
+                  {/* ml-auto pins every switch to the same right edge; the
+                      label text ("Available"/"Unavailable") differs in width. */}
+                  <label className="ml-auto flex items-center gap-[6px] text-[13px] text-muted-foreground">
                     {m.isAvailable ? t("Available") : t("Unavailable")}
                     <Switch
                       checked={m.isAvailable}
@@ -306,7 +315,7 @@ function TeamDetail() {
           <div className="label">{t("Working hours")}</div>
           <div className="text-[13px] text-muted-foreground">
             {t(
-              "A lead that qualifies outside these hours waits -- it's assigned automatically within 15 minutes of the team coming back into hours.",
+              "A lead that qualifies outside these hours waits — it's assigned automatically within 15 minutes of the team coming back into hours.",
             )}
           </div>
 

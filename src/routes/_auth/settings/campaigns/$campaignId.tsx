@@ -340,7 +340,7 @@ function EditCampaign() {
                 tierHeadroom.audience_count > tierHeadroom.tier_cap && (
                   <div className="text-[13px] text-amber-600">
                     {t(
-                      "This audience is larger than your number's current messaging limit -- some sends may be rejected by WhatsApp.",
+                      "This audience is larger than your number's current messaging limit — some sends may be rejected by WhatsApp.",
                     )}{" "}
                     ({tierHeadroom.audience_count} {t("contacts")} ·{" "}
                     {tierHeadroom.messaging_limit_tier}: {tierHeadroom.tier_cap}

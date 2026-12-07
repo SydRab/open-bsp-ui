@@ -79,7 +79,7 @@ export default function MemberAddressAccess({
       {warnSelfLockout && (
         <div className="text-[13px] text-destructive">
           {t(
-            "This member has an admin-level role. Restricting their access applies just the same -- there's no exception for admins.",
+            "This member has an admin-level role. Restricting their access applies just the same — there's no exception for admins.",
           )}
         </div>
       )}
