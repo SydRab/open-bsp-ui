@@ -130,7 +130,7 @@ function MediaPreprocessingSettings() {
             <input
               type="text"
               className="text"
-              placeholder="Español"
+              placeholder="English"
               disabled={!isAdmin}
               {...register("extra.media_preprocessing.language")}
             />

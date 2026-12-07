@@ -151,7 +151,7 @@ function WhatsAppWebNew() {
               <input
                 type="tel"
                 className="text"
-                placeholder="+549..."
+                placeholder="+91..."
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
               />

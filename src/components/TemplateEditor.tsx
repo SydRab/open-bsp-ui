@@ -73,7 +73,7 @@ export default function TemplateEditor({
     mode: "onTouched",
     defaultValues: {
       name: existingTemplate?.name || prefillName || "",
-      language: existingTemplate?.language || currentLanguage || "es",
+      language: existingTemplate?.language || currentLanguage || "en",
       category: existingTemplate?.category || prefillCategory || "MARKETING",
       header: existingHeader?.text || "",
       headerVariable: existingHeader?.example?.header_text?.[0] || "",
@@ -366,10 +366,8 @@ export default function TemplateEditor({
             label={t("Language")}
             disabled={!!existingTemplate}
             options={[
-              { value: "es", label: "Español" },
               { value: "en", label: "English" },
               { value: "hi", label: "हिन्दी" },
-              { value: "pt", label: "Português" },
             ]}
           />
 

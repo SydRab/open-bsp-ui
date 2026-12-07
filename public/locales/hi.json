@@ -1097,5 +1097,11 @@
   "Mark as converted or lost": "परिवर्तित या खोया हुआ मार्क करें",
   "Failed": "विफल",
   "a reason": "एक वजह",
-  "rule": "नियम"
+  "rule": "नियम",
+  "Admin": "एडमिन",
+  "Sales Manager": "सेल्स मैनेजर",
+  "Sales Rep": "सेल्स प्रतिनिधि",
+  "Teacher": "शिक्षक",
+  "Finance": "वित्त",
+  "Viewer": "व्यूअर"
 }

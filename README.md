@@ -126,17 +126,16 @@ git config core.hooksPath .githooks
 
 ### i18n (Internationalization)
 
-The UI is written in Spanish (the default language) and supports English,
-Portuguese, French, and Swahili translations. All user-facing strings use the
-`t()` function from `src/hooks/useTranslation.tsx`, which returns the Spanish
-key as-is or looks up a translation from `public/locales/{lang}.json`.
+The UI is written in English and supports exactly two languages: English and
+Hindi. All user-facing strings use the `t()` function from
+`src/hooks/useTranslation.tsx`, which returns the English key as-is or looks up
+the Hindi text in `public/locales/hi.json`. Any other browser language, or a
+previously stored choice, falls back to English.
 
-**Adding new strings**: wrap any user-facing text with `t("Texto en español")`.
-The Spanish key is the source of truth — no entry in `en.json`/`pt.json` means
-the Spanish text is shown.
-
-**Adding translations**: add the corresponding entries to each
-`public/locales/{lang}.json` file.
+**Adding new strings**: wrap any user-facing text with `t("English text")` and
+add the same key to `public/locales/en.json` (identity) and `hi.json` (Hindi).
+`src/i18n/coverage.test.ts` fails `npm test` if a `t("...")` literal is missing
+from either file.
 
 **Checking for drift**: run the sync script to detect missing or stale keys:
 

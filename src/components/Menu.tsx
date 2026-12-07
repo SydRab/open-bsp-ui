@@ -28,6 +28,7 @@ import { useIsPlatformAdmin } from "@/queries/useAdmin";
 // than show it disabled — there is nothing useful to do there without the
 // permission, unlike a single gated action.
 import { useMyPermissions, useSettings } from "@/queries/useCrm";
+import { SUPPORTED_LANGUAGES } from "@/stores/uiSlice";
 
 export default function Menu() {
   const user = useBoundStore((state) => state.ui.user);
@@ -214,24 +215,18 @@ export default function Menu() {
                 key: "lang",
                 label: t("Language"),
                 icon: <Languages className="w-[16px] h-[16px]" />,
-                children: (["es", "en", "pt", "sw", "fr", "hi"] as const).map(
-                  (lang) => ({
-                    key: lang,
-                    label: {
-                      es: "Español",
-                      en: "English",
-                      pt: "Português",
-                      sw: "Kiswahili",
-                      fr: "Français",
-                      hi: "हिन्दी",
-                    }[lang],
-                    className:
-                      lang === currentLanguage
-                        ? "ant-dropdown-menu-item-selected"
-                        : "",
-                    onClick: () => setCurrentLanguage(lang),
-                  }),
-                ),
+                children: SUPPORTED_LANGUAGES.map((lang) => ({
+                  key: lang,
+                  label: {
+                    en: "English",
+                    hi: "हिन्दी",
+                  }[lang],
+                  className:
+                    lang === currentLanguage
+                      ? "ant-dropdown-menu-item-selected"
+                      : "",
+                  onClick: () => setCurrentLanguage(lang),
+                })),
               },
               { type: "divider" },
               {

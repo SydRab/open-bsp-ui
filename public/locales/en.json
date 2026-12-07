@@ -1097,5 +1097,11 @@
   "Mark as converted or lost": "Mark as converted or lost",
   "Failed": "Failed",
   "a reason": "a reason",
-  "rule": "rule"
+  "rule": "rule",
+  "Admin": "Admin",
+  "Sales Manager": "Sales Manager",
+  "Sales Rep": "Sales Rep",
+  "Teacher": "Teacher",
+  "Finance": "Finance",
+  "Viewer": "Viewer"
 }

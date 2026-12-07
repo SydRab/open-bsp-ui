@@ -22,6 +22,8 @@ function translateProductName(name: string, t: (s: string) => string) {
       return t("AI Credits");
     case "Connections":
       return t("Connections");
+    case "Members": // [crm] P1-09 seat product
+      return t("Members");
     default:
       return name;
   }

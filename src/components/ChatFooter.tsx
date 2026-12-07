@@ -17,8 +17,7 @@ import {
 } from "@/supabase/client";
 import { TickContext } from "@/contexts/useTick";
 import dayjs from "dayjs";
-import "dayjs/locale/es";
-import "dayjs/locale/pt";
+import "dayjs/locale/hi";
 import { useTranslation } from "@/hooks/useTranslation";
 import { useCurrentAgent } from "@/queries/useAgents";
 import { moveCursorToEnd } from "@/utils/UtilityFunctions";

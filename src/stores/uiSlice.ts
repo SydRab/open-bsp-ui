@@ -56,9 +56,17 @@ export type TemplateDraft = {
   headVarValues: string[];
 };
 
-export type Language = "es" | "en" | "pt" | "sw" | "fr" | "hi";
+// [crm] English and Hindi are the only UI languages. Any other browser
+// language, or a stored choice from before (e.g. upstream's "es"), maps to "en".
+export type Language = "en" | "hi";
 
-const SUPPORTED_LANGUAGES: Language[] = ["es", "en", "pt", "sw", "fr", "hi"];
+export const SUPPORTED_LANGUAGES: readonly Language[] = ["en", "hi"];
+
+export function normalizeLanguage(value: unknown): Language {
+  return SUPPORTED_LANGUAGES.includes(value as Language)
+    ? (value as Language)
+    : "en";
+}
 
 export function detectDefaultLanguage(): Language {
   const candidates =

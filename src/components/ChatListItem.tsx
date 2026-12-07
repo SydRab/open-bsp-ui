@@ -18,8 +18,7 @@ import {
 import ServiceIcon from "./ServiceIcon";
 import ItemActions from "./ItemActions";
 import dayjs from "dayjs";
-import "dayjs/locale/es";
-import "dayjs/locale/pt";
+import "dayjs/locale/hi";
 import localizedFormat from "dayjs/plugin/localizedFormat";
 dayjs.extend(localizedFormat);
 import { TickContext } from "@/contexts/useTick";
@@ -329,7 +328,7 @@ export default function ChatListItem({ itemId }: { itemId: string }) {
 
     if (days < 2) return t("yesterday");
 
-    if (days < 7) return dayjsTs.format("dddd"); // Jueves
+    if (days < 7) return dayjsTs.format("dddd"); // Thursday
 
     return dayjsTs.format("l"); // 7/5/2024
   }
