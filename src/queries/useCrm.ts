@@ -3214,6 +3214,35 @@ export function useTeamMemberships() {
   });
 }
 
+/** Guarantees the org's default "Sales" team exists -- a no-op once any team
+ * exists. The role-change trigger (`auto_join_default_team`, 10-20_triggers.sql)
+ * already covers this the moment a sales_rep/sales_manager role is assigned;
+ * this is the second trigger the user asked for: someone with teams.manage
+ * opening a genuinely empty Teams & routing page (e.g. an org whose reps all
+ * predate that trigger, or a role assigned before this fix shipped). */
+export function useEnsureDefaultTeam() {
+  const queryClient = useQueryClient();
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useMutation({
+    mutationFn: async () => {
+      if (!orgId) throw new Error("No active organization");
+      const { data } = await crm()
+        .rpc("ensure_default_team", { p_organization_id: orgId })
+        .throwOnError();
+      return data as string;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.teams(orgId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.teamMemberships(orgId),
+      });
+    },
+  });
+}
+
 export function useCreateTeam() {
   const queryClient = useQueryClient();
   const orgId = useBoundStore((state) => state.ui.activeOrgId);

@@ -4,6 +4,7 @@
 // its own route.
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Shuffle, Users } from "lucide-react";
+import { useEffect, useRef } from "react";
 import SectionBody from "@/components/SectionBody";
 import SectionFooter from "@/components/SectionFooter";
 import SectionHeader from "@/components/SectionHeader";
@@ -12,6 +13,7 @@ import Button from "@/components/Button";
 import { useTranslation } from "@/hooks/useTranslation";
 import {
   useAssignmentRules,
+  useEnsureDefaultTeam,
   useMyPermissions,
   useTeams,
 } from "@/queries/useCrm";
@@ -32,6 +34,26 @@ function ListTeams() {
 
   const agentName = (id: string | null) =>
     id ? (agents?.find((a) => a.id === id)?.name ?? t("Unknown")) : null;
+
+  // [crm] P3-05b follow-up: the role-change trigger only creates the
+  // default team the moment a sales_rep/sales_manager role is assigned, so
+  // an org whose reps predate that trigger (or had the role set some other
+  // way) could still have none. Covers that by ensuring one exists the
+  // moment someone who can manage teams actually looks at this page --
+  // a no-op once any team exists (crm.ensure_default_team).
+  const { mutate: ensureDefaultTeam } = useEnsureDefaultTeam();
+  const triedEnsure = useRef(false);
+  useEffect(() => {
+    if (
+      canManage &&
+      teams !== undefined &&
+      teams.length === 0 &&
+      !triedEnsure.current
+    ) {
+      triedEnsure.current = true;
+      ensureDefaultTeam();
+    }
+  }, [canManage, teams, ensureDefaultTeam]);
 
   return (
     <>
