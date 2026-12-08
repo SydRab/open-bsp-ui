@@ -1163,5 +1163,18 @@
   "Everyone": "Everyone",
   "Delivered, not read": "Delivered, not read",
   "Read, no reply": "Read, no reply",
-  "Clicked, no reply": "Clicked, no reply"
+  "Clicked, no reply": "Clicked, no reply",
+  "Try again after 24h": "Try again after 24h",
+  "Meta's marketing limit, waiting 24 hours": "Meta's marketing limit, waiting 24 hours",
+  "Saved as a follow-up group:": "Saved as a follow-up group:",
+  "A campaign can send to this group from": "A campaign can send to this group from",
+  "Pick this group as the audience of a new campaign.": "Pick this group as the audience of a new campaign.",
+  "Create follow-up group": "Create follow-up group",
+  "Saves these people as a group you can send to again once 24 hours have passed since Meta's limit. Sending sooner fails again and can hurt your number's quality.": "Saves these people as a group you can send to again once 24 hours have passed since Meta's limit. Sending sooner fails again and can hurt your number's quality.",
+  "Saves everyone in this tab as a fixed group you can pick as the audience of a new campaign.": "Saves everyone in this tab as a fixed group you can pick as the audience of a new campaign.",
+  "Follow-up group from a campaign's results. It's a fixed list: it can't be refreshed or filtered.": "Follow-up group from a campaign's results. It's a fixed list: it can't be refreshed or filtered.",
+  "Meta asks to wait 24 hours after its marketing limit before trying again.": "Meta asks to wait 24 hours after its marketing limit before trying again.",
+  "Follow-up group": "Follow-up group",
+  "sendable from": "sendable from",
+  "This audience is a follow-up group that can be sent from": "This audience is a follow-up group that can be sent from"
 }

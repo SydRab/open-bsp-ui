@@ -1163,5 +1163,18 @@
   "Everyone": "सभी",
   "Delivered, not read": "डिलीवर हुआ, पढ़ा नहीं",
   "Read, no reply": "पढ़ा, जवाब नहीं",
-  "Clicked, no reply": "क्लिक किया, जवाब नहीं"
+  "Clicked, no reply": "क्लिक किया, जवाब नहीं",
+  "Try again after 24h": "24 घंटे बाद फिर से भेजें",
+  "Meta's marketing limit, waiting 24 hours": "Meta की मार्केटिंग सीमा, 24 घंटे का इंतज़ार",
+  "Saved as a follow-up group:": "फ़ॉलो-अप ग्रुप के रूप में सेव किया गया:",
+  "A campaign can send to this group from": "इस ग्रुप को कैंपेन इस समय से भेजा जा सकता है:",
+  "Pick this group as the audience of a new campaign.": "नए कैंपेन में इस ग्रुप को ऑडियंस के रूप में चुनें।",
+  "Create follow-up group": "फ़ॉलो-अप ग्रुप बनाएं",
+  "Saves these people as a group you can send to again once 24 hours have passed since Meta's limit. Sending sooner fails again and can hurt your number's quality.": "इन लोगों को एक ग्रुप के रूप में सेव करता है, जिसे Meta की सीमा के 24 घंटे बाद फिर से भेजा जा सकता है। पहले भेजने पर मैसेज फिर फेल होगा और आपके नंबर की क्वालिटी पर असर पड़ सकता है।",
+  "Saves everyone in this tab as a fixed group you can pick as the audience of a new campaign.": "इस टैब के सभी लोगों को एक तय ग्रुप के रूप में सेव करता है, जिसे आप नए कैंपेन की ऑडियंस के रूप में चुन सकते हैं।",
+  "Follow-up group from a campaign's results. It's a fixed list: it can't be refreshed or filtered.": "कैंपेन के नतीजों से बना फ़ॉलो-अप ग्रुप। यह एक तय सूची है: इसे रीफ़्रेश या फ़िल्टर नहीं किया जा सकता।",
+  "Meta asks to wait 24 hours after its marketing limit before trying again.": "Meta की मार्केटिंग सीमा के बाद फिर से भेजने से पहले 24 घंटे इंतज़ार करना ज़रूरी है।",
+  "Follow-up group": "फ़ॉलो-अप ग्रुप",
+  "sendable from": "भेजा जा सकता है:",
+  "This audience is a follow-up group that can be sent from": "यह ऑडियंस एक फ़ॉलो-अप ग्रुप है, जिसे इस समय से भेजा जा सकता है:"
 }

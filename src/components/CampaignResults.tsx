@@ -9,6 +9,7 @@
 // scope "all" plus contacts.export, and is audited by the backend.
 import { useState } from "react";
 import { Download } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import SectionBody from "@/components/SectionBody";
 import Button from "@/components/Button";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -19,6 +20,9 @@ import {
   type CampaignRecipientRow,
   useCampaignAnalytics,
   useCampaignRecipients,
+  useCreateFollowupSegment,
+  useSegments,
+  type FollowupBucket,
   useCampaignsForResults,
   useExportCampaignRecipients,
   useMyPermissions,
@@ -224,6 +228,7 @@ function ResultsBody({
           bucket={bucket}
           onBucket={setBucket}
           canExport={canExport}
+          canFollowup={can("broadcasts.create")}
           t={t}
         />
       ) : (
@@ -393,6 +398,11 @@ function bucketTabs(a: CampaignAnalytics): {
     { bucket: "opted_out", label: "Opted out", count: a.optedOut },
     { bucket: "failed", label: "Failed", count: a.failed },
     { bucket: "skipped", label: "Skipped", count: a.skipped },
+    // P4-09 part 3: Meta 131049 failures plus 24h-cooldown skips. No exact
+    // count in the summary row (cooldown skips are counted under Skipped).
+    ...(a.skipped > 0 || a.failures.some((f) => f.group === "marketing_cap")
+      ? [{ bucket: "marketing_capped" as const, label: "Try again after 24h" }]
+      : []),
     ...(a.pending > 0
       ? [
           {
@@ -406,6 +416,8 @@ function bucketTabs(a: CampaignAnalytics): {
 }
 
 function outcomeLabel(row: CampaignRecipientRow, t: T) {
+  if (row.skip_reason === "marketing_cap_cooldown")
+    return `${t("Skipped")}: ${t("Meta's marketing limit, waiting 24 hours")}`;
   if (row.recipient_status === "skipped") return t("Skipped");
   if (row.failed_at) {
     const group = (row.failure_group ?? "other") as CampaignFailureGroup;
@@ -429,6 +441,7 @@ function RecipientList({
   bucket,
   onBucket,
   canExport,
+  canFollowup,
   t,
 }: {
   campaignId: string;
@@ -437,6 +450,7 @@ function RecipientList({
   bucket: CampaignBucket;
   onBucket: (bucket: CampaignBucket) => void;
   canExport: boolean;
+  canFollowup: boolean;
   t: T;
 }) {
   const list = useCampaignRecipients(campaignId, bucket, true);
@@ -446,6 +460,7 @@ function RecipientList({
   const failedGroup = bucket.startsWith("failed:")
     ? (bucket.slice("failed:".length) as CampaignFailureGroup)
     : null;
+  const followupBucket = followupBucketFor(bucket);
 
   function handleExport() {
     exportRows.mutate(
@@ -548,6 +563,16 @@ function RecipientList({
         )}
       </div>
 
+      {canFollowup && followupBucket && rows.length > 0 && (
+        <FollowupGroupButton
+          key={followupBucket}
+          campaignId={campaignId}
+          campaignName={campaignName}
+          bucket={followupBucket}
+          t={t}
+        />
+      )}
+
       {exportRows.isError && (
         <div className="text-[13px] text-destructive">
           {t("Export failed. Please try again.")}
@@ -613,6 +638,103 @@ function RecipientList({
           >
             {t("Load more")}
           </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// [crm] P4-09 part 3: one-click follow-up groups. --------------------------------------------
+
+const FOLLOWUP_LABELS: Record<FollowupBucket, string> = {
+  delivered_not_read: "Delivered, not read",
+  read_not_replied: "Read, no reply",
+  clicked_not_replied: "Clicked, no reply",
+  marketing_capped: "Try again after 24h",
+};
+
+/** The follow-up group a result tab can be saved as, if any. Meta's
+ * marketing-limit failure list saves as the "try again after 24h" group,
+ * which also includes people skipped by the 24h cooldown. */
+function followupBucketFor(bucket: CampaignBucket): FollowupBucket | null {
+  if (bucket === "failed:marketing_cap") return "marketing_capped";
+  return bucket in FOLLOWUP_LABELS ? (bucket as FollowupBucket) : null;
+}
+
+function FollowupGroupButton({
+  campaignId,
+  campaignName,
+  bucket,
+  t,
+}: {
+  campaignId: string;
+  campaignName: string;
+  bucket: FollowupBucket;
+  t: T;
+}) {
+  const create = useCreateFollowupSegment();
+  const { data: segments } = useSegments();
+  const created = segments?.find((s) => s.id === create.data);
+  const capped = bucket === "marketing_capped";
+
+  if (created) {
+    const unlocks =
+      created.availableAfter && new Date(created.availableAfter) > new Date()
+        ? new Date(created.availableAfter).toLocaleString()
+        : null;
+    return (
+      <div className="rounded-xl border border-border p-[12px] text-[13px] flex flex-col gap-[4px]">
+        <div>
+          {t("Saved as a follow-up group:")}{" "}
+          <Link
+            to="/settings/segments/$segmentId"
+            params={{ segmentId: created.id }}
+            className="text-primary hover:underline"
+          >
+            {created.name}
+          </Link>
+        </div>
+        <div className="text-muted-foreground">
+          {unlocks
+            ? `${t("A campaign can send to this group from")} ${unlocks}.`
+            : t("Pick this group as the audience of a new campaign.")}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-[4px]">
+      <div>
+        <Button
+          type="button"
+          loading={create.isPending}
+          onClick={() =>
+            create.mutate({
+              campaignId,
+              bucket,
+              name: `${t(FOLLOWUP_LABELS[bucket])} – ${campaignName}`.slice(
+                0,
+                100,
+              ),
+            })
+          }
+        >
+          {capped ? t("Try again after 24h") : t("Create follow-up group")}
+        </Button>
+      </div>
+      <div className="text-[12px] text-muted-foreground">
+        {capped
+          ? t(
+              "Saves these people as a group you can send to again once 24 hours have passed since Meta's limit. Sending sooner fails again and can hurt your number's quality.",
+            )
+          : t(
+              "Saves everyone in this tab as a fixed group you can pick as the audience of a new campaign.",
+            )}
+      </div>
+      {create.isError && (
+        <div className="text-[13px] text-destructive">
+          {create.error.message}
         </div>
       )}
     </div>

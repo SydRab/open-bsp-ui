@@ -48,6 +48,15 @@ function EditSegment() {
 
   if (!segment) return null;
 
+  // [crm] P4-09 part 3: a follow-up group (made from a campaign's results)
+  // is a fixed list -- it can be renamed, but has no conditions to edit and
+  // nothing to refresh (the backend refuses both).
+  const isFollowup = segment.sourceBucket != null;
+  const unlocksAt =
+    segment.availableAfter && new Date(segment.availableAfter) > new Date()
+      ? new Date(segment.availableAfter).toLocaleString()
+      : null;
+
   const dirty =
     name.trim() !== segment.name ||
     JSON.stringify(conditions) !== JSON.stringify(segment.criteria);
@@ -79,29 +88,53 @@ function EditSegment() {
             />
           </label>
 
-          <div className="text-[13px] text-muted-foreground">
-            {segment.type === "static"
-              ? t("Static — a frozen list you refresh manually")
-              : t("Dynamic — always up to date")}
-          </div>
-
-          <div className="flex flex-col gap-[6px]">
-            <div className="label">{t("Conditions")}</div>
-            <SegmentFilterBuilder
-              rows={rows}
-              setRows={setRows}
-              contactFields={contactFields}
-            />
-          </div>
-
-          {preview && (
-            <div className="text-[13px] text-muted-foreground px-[2px]">
-              {t("Matches")} <strong>{preview.total_count}</strong>{" "}
-              {t("contacts")}
-              {" · "}
-              <strong>{preview.opted_in_count}</strong>{" "}
-              {t("opted in and reachable")}
+          {isFollowup && (
+            <div className="rounded-xl border border-border p-[12px] text-[13px] flex flex-col gap-[4px]">
+              <div>
+                {t(
+                  "Follow-up group from a campaign's results. It's a fixed list: it can't be refreshed or filtered.",
+                )}
+              </div>
+              {unlocksAt && (
+                <div className="text-amber-600">
+                  {t("A campaign can send to this group from")} {unlocksAt}.{" "}
+                  {t(
+                    "Meta asks to wait 24 hours after its marketing limit before trying again.",
+                  )}
+                </div>
+              )}
             </div>
+          )}
+
+          {!isFollowup && (
+            <div className="text-[13px] text-muted-foreground">
+              {segment.type === "static"
+                ? t("Static — a frozen list you refresh manually")
+                : t("Dynamic — always up to date")}
+            </div>
+          )}
+
+          {!isFollowup && (
+            <>
+              <div className="flex flex-col gap-[6px]">
+                <div className="label">{t("Conditions")}</div>
+                <SegmentFilterBuilder
+                  rows={rows}
+                  setRows={setRows}
+                  contactFields={contactFields}
+                />
+              </div>
+
+              {preview && (
+                <div className="text-[13px] text-muted-foreground px-[2px]">
+                  {t("Matches")} <strong>{preview.total_count}</strong>{" "}
+                  {t("contacts")}
+                  {" · "}
+                  <strong>{preview.opted_in_count}</strong>{" "}
+                  {t("opted in and reachable")}
+                </div>
+              )}
+            </>
           )}
 
           {(update.error || refresh.error || remove.error) && (
@@ -128,7 +161,7 @@ function EditSegment() {
             >
               {t("Save")}
             </Button>
-            {segment.type === "static" && (
+            {segment.type === "static" && !isFollowup && (
               <Button
                 type="button"
                 loading={refresh.isPending}

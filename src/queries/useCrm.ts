@@ -2485,6 +2485,13 @@ export type Segment = {
   refreshedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  // [crm] P4-09 part 3: set on a follow-up group made from a campaign's
+  // results (crm.create_followup_segment). Such a group is a fixed list:
+  // it can be renamed but never re-filtered or refreshed.
+  sourceCampaignId: string | null;
+  sourceBucket: FollowupBucket | null;
+  // The earliest time a campaign may send to it ("try again after 24h").
+  availableAfter: string | null;
 };
 
 /** The organization's saved segments, most recently created first. */
@@ -2497,7 +2504,7 @@ export function useSegments() {
       await crm()
         .from("segments")
         .select(
-          "id, name, type, criteria, refreshed_at, created_at, updated_at",
+          "id, name, type, criteria, refreshed_at, created_at, updated_at, source_campaign_id, source_bucket, available_after",
         )
         .eq("organization_id", orgId!)
         .order("created_at", { ascending: false })
@@ -2512,6 +2519,9 @@ export function useSegments() {
         refreshedAt: s.refreshed_at,
         createdAt: s.created_at,
         updatedAt: s.updated_at,
+        sourceCampaignId: s.source_campaign_id,
+        sourceBucket: s.source_bucket as FollowupBucket | null,
+        availableAfter: s.available_after,
       })),
   });
 }
@@ -3268,7 +3278,15 @@ export type CampaignBucket =
   | "opted_out"
   | "skipped"
   | "stage_moved"
-  | "pending";
+  | "pending"
+  | "marketing_capped";
+
+/** The result groups a follow-up group can be made from (P4-09 part 3). */
+export type FollowupBucket =
+  | "delivered_not_read"
+  | "read_not_replied"
+  | "clicked_not_replied"
+  | "marketing_capped";
 
 export type CampaignRecipientRow =
   Database["crm"]["Functions"]["list_campaign_recipients"]["Returns"][number];
@@ -3323,6 +3341,43 @@ export function useExportCampaignRecipients() {
         })
         .throwOnError();
       return data as unknown as CampaignRecipientRow[];
+    },
+  });
+}
+
+/**
+ * Saves one result group as a fixed segment ("follow-up group") that a new
+ * campaign can target. The "marketing_capped" group is locked for 24h after
+ * Meta's per-person marketing limit; the backend enforces the lock when
+ * scheduling and launching.
+ */
+export function useCreateFollowupSegment() {
+  const queryClient = useQueryClient();
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useMutation({
+    mutationFn: async ({
+      campaignId,
+      bucket,
+      name,
+    }: {
+      campaignId: string;
+      bucket: FollowupBucket;
+      name: string;
+    }) => {
+      const { data } = await crm()
+        .rpc("create_followup_segment", {
+          p_campaign_id: campaignId,
+          p_bucket: bucket,
+          p_name: name,
+        })
+        .throwOnError();
+      return data as string;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.crm.segments(orgId),
+      });
     },
   });
 }

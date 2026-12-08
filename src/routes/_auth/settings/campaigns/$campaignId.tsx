@@ -104,6 +104,15 @@ function EditCampaign() {
   // "edit" left, since recipients may already have been attempted.
   const isEditable =
     campaign.status === "draft" || campaign.status === "scheduled";
+
+  // [crm] P4-09 part 3: a "try again after 24h" follow-up group can't be
+  // sent before it unlocks; crm.schedule_campaign refuses an earlier time.
+  const savedSegment = segments?.find((s) => s.id === campaign.segmentId);
+  const lockedUntil =
+    savedSegment?.availableAfter &&
+    new Date(savedSegment.availableAfter) > new Date()
+      ? new Date(savedSegment.availableAfter)
+      : null;
   const isLaunched =
     campaign.status === "sending" ||
     campaign.status === "paused" ||
@@ -336,6 +345,18 @@ function EditCampaign() {
             <div className="flex flex-col gap-[8px] mt-[12px]">
               <div className="label">{t("Schedule")}</div>
 
+              {lockedUntil && (
+                <div className="text-[13px] text-amber-600">
+                  {t(
+                    "This audience is a follow-up group that can be sent from",
+                  )}{" "}
+                  {lockedUntil.toLocaleString()}.{" "}
+                  {t(
+                    "Meta asks to wait 24 hours after its marketing limit before trying again.",
+                  )}
+                </div>
+              )}
+
               {tierHeadroom?.tier_cap != null &&
                 tierHeadroom.audience_count > tierHeadroom.tier_cap && (
                   <div className="text-[13px] text-amber-600">
@@ -370,6 +391,7 @@ function EditCampaign() {
                   <input
                     type="date"
                     className="text"
+                    min={lockedUntil ? toDateInput(lockedUntil) : undefined}
                     value={localDate}
                     onChange={(e) => setLocalDate(e.target.value)}
                   />
@@ -545,6 +567,12 @@ function SendStatusBadge({
   );
 }
 
+/** yyyy-mm-dd in the browser's own timezone, for a date input's min. */
+function toDateInput(date: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 function DeadLetterRow({
   deadLetter,
   t,
@@ -555,9 +583,11 @@ function DeadLetterRow({
   const reason =
     deadLetter.skipReason === "no_whatsapp_address"
       ? t("No WhatsApp address")
-      : deadLetter.errorCategory
-        ? deadLetter.errorCategory
-        : t("Failed");
+      : deadLetter.skipReason === "marketing_cap_cooldown"
+        ? t("Meta's marketing limit, waiting 24 hours")
+        : deadLetter.errorCategory
+          ? deadLetter.errorCategory
+          : t("Failed");
 
   return (
     <div className="text-[13px] text-muted-foreground flex items-center gap-[8px]">

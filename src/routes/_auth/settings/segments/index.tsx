@@ -36,12 +36,25 @@ function ListSegments() {
           <SectionItem
             key={segment.id}
             title={segment.name}
-            description={[
-              segment.type === "static" ? t("Static") : t("Dynamic"),
-              segment.criteria.length === 0
-                ? t("no conditions")
-                : `${segment.criteria.length} ${t("conditions")}`,
-            ].join(" · ")}
+            description={
+              // [crm] P4-09 part 3: follow-up groups have no conditions.
+              segment.sourceBucket
+                ? [
+                    t("Follow-up group"),
+                    ...(segment.availableAfter &&
+                    new Date(segment.availableAfter) > new Date()
+                      ? [
+                          `${t("sendable from")} ${new Date(segment.availableAfter).toLocaleString()}`,
+                        ]
+                      : []),
+                  ].join(" · ")
+                : [
+                    segment.type === "static" ? t("Static") : t("Dynamic"),
+                    segment.criteria.length === 0
+                      ? t("no conditions")
+                      : `${segment.criteria.length} ${t("conditions")}`,
+                  ].join(" · ")
+            }
             aside={
               <div className="p-[8px]">
                 {segment.type === "static" ? (
