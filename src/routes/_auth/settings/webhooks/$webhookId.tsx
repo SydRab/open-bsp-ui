@@ -1,3 +1,4 @@
+import { FeatureRoute } from "@/components/FeatureGate";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import SectionHeader from "@/components/SectionHeader";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -15,7 +16,12 @@ import Button from "@/components/Button";
 import SelectField from "@/components/SelectField";
 
 export const Route = createFileRoute("/_auth/settings/webhooks/$webhookId")({
-  component: EditWebhook,
+  // [crm] Pre-pilot hardening: webhooks are switched off.
+  component: () => (
+    <FeatureRoute feature="webhooks">
+      <EditWebhook />
+    </FeatureRoute>
+  ),
 });
 
 function EditWebhook() {

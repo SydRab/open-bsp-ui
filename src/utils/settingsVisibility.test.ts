@@ -70,6 +70,20 @@ describe("settingsEntryVisible", () => {
     expect(owner).toContain("api-keys");
   });
 
+  it("hides webhooks and API keys when their features are off (pre-pilot)", () => {
+    const owner = ALL.filter((e) =>
+      settingsEntryVisible(e, {
+        can: () => true,
+        isOwner: true,
+        canEditAnySetting: true,
+        featureEnabled: (key) => key !== "webhooks" && key !== "api_keys",
+      }),
+    );
+    expect(owner).not.toContain("webhooks");
+    expect(owner).not.toContain("api-keys");
+    expect(owner).toContain("plan");
+  });
+
   it("shows every entry to someone holding every permission", () => {
     const everything = new Set([
       "members.view",

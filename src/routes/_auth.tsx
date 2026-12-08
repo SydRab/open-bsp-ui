@@ -19,10 +19,12 @@ import StatsCenter from "@/components/stats/StatsCenter";
 // [crm] Suspended / pending-deletion banner (P1-01).
 import OrgStatusBanner from "@/components/OrgStatusBanner";
 import {
+  useFeatureEnabled,
   useMyOrgStatuses,
   useMyPermissions,
   useNeedsMfaStepUp,
 } from "@/queries/useCrm";
+import { useIsPlatformAdmin } from "@/queries/useAdmin";
 // [crm] Branding tokens (P1-11): applies the org's color live, no UI of its own.
 import BrandingProvider from "@/components/BrandingProvider";
 // [crm] 2FA step-up banner (P1-11).
@@ -52,6 +54,10 @@ function AppLayout() {
   // [crm] Pre-pilot polish: the empty-state cards only offer what the member
   // is allowed to do (same permissions as the side menu).
   const { can } = useMyPermissions();
+  // [crm] Pre-pilot hardening: AI agents are switched off, and only platform
+  // admins create organizations.
+  const aiAgentsEnabled = useFeatureEnabled("ai_agents");
+  const { data: isPlatformAdmin } = useIsPlatformAdmin();
   const activeConvId = useBoundStore((state) => state.ui.activeConvId);
   const setActiveConv = useBoundStore((state) => state.ui.setActiveConv);
   const location = useLocation();
@@ -149,7 +155,7 @@ function AppLayout() {
           </>
         ) : (
           <div className="flex gap-[32px] items-center justify-center h-full">
-            {!activeOrgId && (
+            {!activeOrgId && isPlatformAdmin && (
               <ActionCard
                 icon={<Building2 className="w-[24px] h-[24px]" />}
                 title={t("Create organization")}
@@ -158,14 +164,14 @@ function AppLayout() {
             )}
             {activeOrgId && (
               <>
-                {!hasAiAgents && can("ai_agents.manage") && (
+                {aiAgentsEnabled && !hasAiAgents && can("ai_agents.manage") && (
                   <ActionCard
                     icon={<Bot className="w-[24px] h-[24px]" />}
                     title={t("Create agent")}
                     to="/agents/new"
                   />
                 )}
-                {hasAiAgents && can("messages.send") && (
+                {(hasAiAgents || !aiAgentsEnabled) && can("messages.send") && (
                   <ActionCard
                     icon={<MessageSquarePlus className="w-[24px] h-[24px]" />}
                     title={t("Start conversation")}

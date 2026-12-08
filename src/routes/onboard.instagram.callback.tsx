@@ -1,3 +1,4 @@
+import { KillSwitchRoute } from "@/components/FeatureGate";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -8,7 +9,12 @@ export const Route = createFileRoute("/onboard/instagram/callback")({
     code: typeof search.code === "string" ? search.code : undefined,
     state: typeof search.state === "string" ? search.state : undefined,
   }),
-  component: OnboardInstagramCallback,
+  // [crm] Pre-pilot hardening: Instagram is switched off.
+  component: () => (
+    <KillSwitchRoute feature="instagram">
+      <OnboardInstagramCallback />
+    </KillSwitchRoute>
+  ),
 });
 
 type State =

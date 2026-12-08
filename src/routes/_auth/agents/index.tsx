@@ -1,3 +1,4 @@
+import { FeatureRoute } from "@/components/FeatureGate";
 import SectionBody from "@/components/SectionBody";
 import SectionHeader from "@/components/SectionHeader";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -9,7 +10,12 @@ import Avatar from "@/components/Avatar";
 import type { JSX } from "react";
 
 export const Route = createFileRoute("/_auth/agents/")({
-  component: ListAgents,
+  // [crm] Pre-pilot hardening: AI agents are switched off.
+  component: () => (
+    <FeatureRoute feature="ai_agents">
+      <ListAgents />
+    </FeatureRoute>
+  ),
 });
 
 function ListAgents() {

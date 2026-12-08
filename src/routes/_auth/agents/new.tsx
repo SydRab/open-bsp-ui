@@ -1,3 +1,4 @@
+import { FeatureRoute } from "@/components/FeatureGate";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import SectionHeader from "@/components/SectionHeader";
 import SectionFooter from "@/components/SectionFooter";
@@ -14,7 +15,12 @@ import SectionField from "@/components/SectionField";
 import ToolsSection from "@/components/ToolsSection";
 
 export const Route = createFileRoute("/_auth/agents/new")({
-  component: AddAgent,
+  // [crm] Pre-pilot hardening: AI agents are switched off.
+  component: () => (
+    <FeatureRoute feature="ai_agents">
+      <AddAgent />
+    </FeatureRoute>
+  ),
 });
 
 export const protocols: Record<

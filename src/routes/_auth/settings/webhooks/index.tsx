@@ -1,3 +1,4 @@
+import { FeatureRoute } from "@/components/FeatureGate";
 import SectionBody from "@/components/SectionBody";
 import SectionHeader from "@/components/SectionHeader";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -8,7 +9,12 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Plus, Webhook } from "lucide-react";
 
 export const Route = createFileRoute("/_auth/settings/webhooks/")({
-  component: ListWebhooks,
+  // [crm] Pre-pilot hardening: webhooks are switched off.
+  component: () => (
+    <FeatureRoute feature="webhooks">
+      <ListWebhooks />
+    </FeatureRoute>
+  ),
 });
 
 function ListWebhooks() {

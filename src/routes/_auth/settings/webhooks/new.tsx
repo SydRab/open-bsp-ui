@@ -1,3 +1,4 @@
+import { FeatureRoute } from "@/components/FeatureGate";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import SectionHeader from "@/components/SectionHeader";
 import SectionFooter from "@/components/SectionFooter";
@@ -10,7 +11,12 @@ import Button from "@/components/Button";
 import SelectField from "@/components/SelectField";
 
 export const Route = createFileRoute("/_auth/settings/webhooks/new")({
-  component: AddWebhook,
+  // [crm] Pre-pilot hardening: webhooks are switched off.
+  component: () => (
+    <FeatureRoute feature="webhooks">
+      <AddWebhook />
+    </FeatureRoute>
+  ),
 });
 
 function AddWebhook() {

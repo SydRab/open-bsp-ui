@@ -1,3 +1,4 @@
+import { FeatureRoute } from "@/components/FeatureGate";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import SectionHeader from "@/components/SectionHeader";
 import SectionBody from "@/components/SectionBody";
@@ -13,7 +14,12 @@ import { Check, Copy } from "lucide-react";
 export const Route = createFileRoute(
   "/_auth/integrations/instagram/onboarding/$tokenId",
 )({
-  component: OnboardingTokenDetail,
+  // [crm] Pre-pilot hardening: Instagram is switched off.
+  component: () => (
+    <FeatureRoute feature="instagram">
+      <OnboardingTokenDetail />
+    </FeatureRoute>
+  ),
 });
 
 function OnboardingTokenDetail() {

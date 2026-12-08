@@ -1,3 +1,4 @@
+import { FeatureRoute } from "@/components/FeatureGate";
 import SectionBody from "@/components/SectionBody";
 import SectionHeader from "@/components/SectionHeader";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -8,7 +9,12 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Key, Plus } from "lucide-react";
 
 export const Route = createFileRoute("/_auth/settings/api-keys/")({
-  component: ListApiKeys,
+  // [crm] Pre-pilot hardening: API keys are switched off.
+  component: () => (
+    <FeatureRoute feature="api_keys">
+      <ListApiKeys />
+    </FeatureRoute>
+  ),
 });
 
 function ListApiKeys() {

@@ -26,11 +26,19 @@ export type SettingsVisibilityContext = {
   isOwner: boolean;
   /** True when at least one row of crm.get_settings has can_edit. */
   canEditAnySetting: boolean;
+  /** [crm] Pre-pilot hardening: crm feature on for the org (kill switch,
+   * override and plan applied). Omitted = every feature on. */
+  featureEnabled?: (key: string) => boolean;
 };
 
 export function settingsEntryVisible(
   entry: SettingsEntry,
-  { can, isOwner, canEditAnySetting }: SettingsVisibilityContext,
+  {
+    can,
+    isOwner,
+    canEditAnySetting,
+    featureEnabled = () => true,
+  }: SettingsVisibilityContext,
 ): boolean {
   switch (entry) {
     // Everyone: the org's name/timezone, and their own 2FA.
@@ -58,9 +66,10 @@ export function settingsEntryVisible(
     case "activity":
       return can("audit.view");
     // Upstream keeps these owner-only (the pages check agent.role).
+    // [crm] Pre-pilot hardening: hidden while their feature is switched off.
     case "webhooks":
-      return isOwner || can("webhooks.manage");
+      return featureEnabled("webhooks") && (isOwner || can("webhooks.manage"));
     case "api-keys":
-      return isOwner || can("api_keys.manage");
+      return featureEnabled("api_keys") && (isOwner || can("api_keys.manage"));
   }
 }

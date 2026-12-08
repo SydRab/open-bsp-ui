@@ -1,3 +1,4 @@
+import { FeatureRoute } from "@/components/FeatureGate";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import SectionHeader from "@/components/SectionHeader";
 import SectionFooter from "@/components/SectionFooter";
@@ -11,7 +12,12 @@ import type { ApiKeyInsert } from "@/supabase/client";
 import SelectField from "@/components/SelectField";
 
 export const Route = createFileRoute("/_auth/settings/api-keys/new")({
-  component: AddApiKey,
+  // [crm] Pre-pilot hardening: API keys are switched off.
+  component: () => (
+    <FeatureRoute feature="api_keys">
+      <AddApiKey />
+    </FeatureRoute>
+  ),
 });
 
 function AddApiKey() {

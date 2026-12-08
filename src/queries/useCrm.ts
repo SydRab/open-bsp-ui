@@ -1072,6 +1072,29 @@ export function useFeatures() {
   });
 }
 
+/**
+ * [crm] Pre-pilot hardening: a lookup for whether a feature is on for the
+ * active organization (kill switch, override and plan already applied by
+ * crm.get_features). Answers false while the features are still loading, so
+ * hidden entries never flash into view.
+ */
+export function useFeatureLookup(): {
+  isEnabled: (key: string) => boolean;
+  isLoading: boolean;
+} {
+  const { data, isLoading } = useFeatures();
+  return {
+    isEnabled: (key: string) =>
+      data?.find((f) => f.key === key)?.enabled ?? false,
+    isLoading: isLoading || !data,
+  };
+}
+
+/** [crm] Pre-pilot hardening: whether one feature is on (false while loading). */
+export function useFeatureEnabled(key: string): boolean {
+  return useFeatureLookup().isEnabled(key);
+}
+
 /** The platform's feature catalog (not resolved for any one organization) —
  * what the super-admin console's kill switches act on (P1-10). */
 export function useFeatureCatalog() {

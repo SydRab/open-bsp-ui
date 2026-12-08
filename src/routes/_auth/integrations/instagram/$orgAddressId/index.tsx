@@ -1,3 +1,4 @@
+import { FeatureRoute } from "@/components/FeatureGate";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import SectionHeader from "@/components/SectionHeader";
 import SectionBody from "@/components/SectionBody";
@@ -11,7 +12,12 @@ import type { InstagramOrganizationAddressExtra } from "@/supabase/client";
 export const Route = createFileRoute(
   "/_auth/integrations/instagram/$orgAddressId/",
 )({
-  component: InstagramAddressDetail,
+  // [crm] Pre-pilot hardening: Instagram is switched off.
+  component: () => (
+    <FeatureRoute feature="instagram">
+      <InstagramAddressDetail />
+    </FeatureRoute>
+  ),
 });
 
 function InstagramAddressDetail() {

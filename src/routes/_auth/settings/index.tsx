@@ -22,7 +22,11 @@ import {
   Shuffle,
   type LucideIcon,
 } from "lucide-react";
-import { useMyPermissions, useSettings } from "@/queries/useCrm";
+import {
+  useFeatureLookup,
+  useMyPermissions,
+  useSettings,
+} from "@/queries/useCrm";
 import { useCurrentAgent } from "@/queries/useAgents";
 import {
   type SettingsEntry,
@@ -145,11 +149,13 @@ function SettingsIndex() {
   const { can } = useMyPermissions();
   const { data: agent } = useCurrentAgent();
   const { data: settings } = useSettings();
+  const { isEnabled: featureEnabled } = useFeatureLookup();
 
   const context = {
     can,
     isOwner: agent?.role === "owner",
     canEditAnySetting: settings?.some((s) => s.can_edit) ?? false,
+    featureEnabled,
   };
 
   return (

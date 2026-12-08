@@ -1,3 +1,4 @@
+import { FeatureRoute } from "@/components/FeatureGate";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import SectionHeader from "@/components/SectionHeader";
@@ -10,7 +11,12 @@ import ScopeToggle from "@/components/ScopeToggle";
 import { useConnectionScope } from "@/hooks/useConnectionScope";
 
 export const Route = createFileRoute("/_auth/integrations/instagram/new")({
-  component: InstagramNew,
+  // [crm] Pre-pilot hardening: Instagram is switched off.
+  component: () => (
+    <FeatureRoute feature="instagram">
+      <InstagramNew />
+    </FeatureRoute>
+  ),
 });
 
 // Where Instagram redirects back to after the user authorizes. Must match a

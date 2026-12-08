@@ -28,7 +28,11 @@ import { useIsPlatformAdmin } from "@/queries/useAdmin";
 // [crm] Permission-aware navigation (P1-11): hide a section entirely rather
 // than show it disabled — there is nothing useful to do there without the
 // permission, unlike a single gated action.
-import { useMyPermissions, useSettings } from "@/queries/useCrm";
+import {
+  useFeatureEnabled,
+  useMyPermissions,
+  useSettings,
+} from "@/queries/useCrm";
 import { SUPPORTED_LANGUAGES } from "@/stores/uiSlice";
 
 export default function Menu() {
@@ -46,6 +50,8 @@ export default function Menu() {
   const { data: organizations } = useOrganizations();
   const { data: isPlatformAdmin } = useIsPlatformAdmin();
   const { can } = useMyPermissions();
+  // [crm] Pre-pilot hardening: AI agents are switched off (kill switch).
+  const aiAgentsEnabled = useFeatureEnabled("ai_agents");
   const { data: settings } = useSettings();
   const logoUrl = settings?.find((s) => s.key === "branding.logo_url")
     ?.value as string | undefined;
@@ -91,7 +97,7 @@ export default function Menu() {
         )}
 
         {/* Agents button */}
-        {can("ai_agents.manage") && (
+        {aiAgentsEnabled && can("ai_agents.manage") && (
           <LinkButton
             to="/agents"
             title={t("Agents")}
@@ -212,16 +218,22 @@ export default function Menu() {
                       void navigate({ to: "/conversations" });
                     },
                   })) || []),
-                  {
-                    key: "new_org",
-                    label: t("New organization"),
-                    icon: <Plus className="w-[16px] h-[16px]" />,
-                    onClick: () =>
-                      navigate({
-                        to: "/settings/organization/new",
-                        hash: (prevHash) => prevHash!,
-                      }),
-                  },
+                  // [crm] Pre-pilot hardening: only platform admins create
+                  // organizations (the database refuses anyone else).
+                  ...(isPlatformAdmin
+                    ? [
+                        {
+                          key: "new_org",
+                          label: t("New organization"),
+                          icon: <Plus className="w-[16px] h-[16px]" />,
+                          onClick: () =>
+                            navigate({
+                              to: "/settings/organization/new",
+                              hash: (prevHash) => prevHash!,
+                            }),
+                        },
+                      ]
+                    : []),
                 ],
               },
               { type: "divider" },

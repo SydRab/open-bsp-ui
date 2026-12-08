@@ -1,3 +1,4 @@
+import { FeatureRoute } from "@/components/FeatureGate";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import SectionHeader from "@/components/SectionHeader";
 import SectionBody from "@/components/SectionBody";
@@ -12,7 +13,12 @@ import { useForm } from "react-hook-form";
 export const Route = createFileRoute(
   "/_auth/integrations/instagram/onboarding/new",
 )({
-  component: NewOnboardingToken,
+  // [crm] Pre-pilot hardening: Instagram is switched off.
+  component: () => (
+    <FeatureRoute feature="instagram">
+      <NewOnboardingToken />
+    </FeatureRoute>
+  ),
 });
 
 type FormValues = {

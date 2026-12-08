@@ -1,3 +1,4 @@
+import { FeatureRoute } from "@/components/FeatureGate";
 import SectionBody from "@/components/SectionBody";
 import SectionHeader from "@/components/SectionHeader";
 import SectionFooter from "@/components/SectionFooter";
@@ -21,7 +22,12 @@ import { useMemo } from "react";
 
 export const Route = createFileRoute("/_auth/integrations/media-preprocessing")(
   {
-    component: MediaPreprocessingSettings,
+    // [crm] Pre-pilot hardening: media pre-processing is switched off.
+    component: () => (
+      <FeatureRoute feature="media_preprocessing">
+        <MediaPreprocessingSettings />
+      </FeatureRoute>
+    ),
   },
 );
 

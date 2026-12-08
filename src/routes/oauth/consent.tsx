@@ -1,3 +1,4 @@
+import { KillSwitchRoute } from "@/components/FeatureGate";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/supabase/client";
@@ -34,7 +35,12 @@ export const Route = createFileRoute("/oauth/consent")({
   validateSearch: (search): { authorization_id?: string } => ({
     authorization_id: (search.authorization_id as string) || undefined,
   }),
-  component: OAuthConsent,
+  // [crm] Pre-pilot hardening: MCP access is switched off.
+  component: () => (
+    <KillSwitchRoute feature="mcp_access">
+      <OAuthConsent />
+    </KillSwitchRoute>
+  ),
 });
 
 function OAuthConsent() {

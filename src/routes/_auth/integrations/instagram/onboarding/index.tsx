@@ -1,3 +1,4 @@
+import { FeatureRoute } from "@/components/FeatureGate";
 import SectionBody from "@/components/SectionBody";
 import SectionHeader from "@/components/SectionHeader";
 import SectionItem from "@/components/SectionItem";
@@ -11,7 +12,12 @@ import type { JSX } from "react";
 export const Route = createFileRoute(
   "/_auth/integrations/instagram/onboarding/",
 )({
-  component: OnboardingIndex,
+  // [crm] Pre-pilot hardening: Instagram is switched off.
+  component: () => (
+    <FeatureRoute feature="instagram">
+      <OnboardingIndex />
+    </FeatureRoute>
+  ),
 });
 
 function OnboardingIndex() {

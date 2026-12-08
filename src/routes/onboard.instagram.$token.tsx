@@ -1,3 +1,4 @@
+import { KillSwitchRoute } from "@/components/FeatureGate";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -5,7 +6,12 @@ import Button from "@/components/Button";
 import { getInstagramAuthorizeUrl } from "@/queries/useInstagramSignup";
 
 export const Route = createFileRoute("/onboard/instagram/$token")({
-  component: OnboardInstagram,
+  // [crm] Pre-pilot hardening: Instagram is switched off.
+  component: () => (
+    <KillSwitchRoute feature="instagram">
+      <OnboardInstagram />
+    </KillSwitchRoute>
+  ),
 });
 
 // Fixed public callback (must be registered in the Meta app dashboard); the
