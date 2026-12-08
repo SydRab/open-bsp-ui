@@ -3222,6 +3222,111 @@ export function useCampaignAnalytics(
   });
 }
 
+/** A campaign whose results the caller can open (crm.list_campaigns_for_results):
+ * every launched campaign for scope "all"; for a rep, only those that
+ * reached one of their own assigned leads. */
+export type CampaignForResults = {
+  id: string;
+  name: string;
+  status: string;
+  scope: CampaignAnalytics["scope"];
+};
+
+export function useCampaignsForResults(enabled = true) {
+  const orgId = useBoundStore((state) => state.ui.activeOrgId);
+
+  return useQuery({
+    queryKey: queryKeys.crm.campaignsForResults(orgId),
+    queryFn: async () => {
+      const { data } = await crm()
+        .rpc("list_campaigns_for_results", { p_organization_id: orgId! })
+        .throwOnError();
+      return data.map(
+        (row): CampaignForResults => ({
+          id: row.id,
+          name: row.name,
+          status: row.status,
+          scope: row.scope as CampaignAnalytics["scope"],
+        }),
+      );
+    },
+    enabled: !!orgId && enabled,
+  });
+}
+
+/** Per-recipient buckets (crm._campaign_bucket_rows). `failed:<group>`
+ * narrows "failed" to one failure group. */
+export type CampaignBucket =
+  | "all"
+  | "delivered_not_read"
+  | "read_not_replied"
+  | "replied"
+  | "clicked"
+  | "clicked_not_replied"
+  | "failed"
+  | `failed:${CampaignFailureGroup}`
+  | "opted_out"
+  | "skipped"
+  | "stage_moved"
+  | "pending";
+
+export type CampaignRecipientRow =
+  Database["crm"]["Functions"]["list_campaign_recipients"]["Returns"][number];
+
+const CAMPAIGN_RECIPIENTS_PAGE_SIZE = 50;
+
+/** One bucket's recipients, 50 a page (keyset on recipient_id). Pass
+ * `allowed` so callers without list access (finance, viewer) never fetch. */
+export function useCampaignRecipients(
+  campaignId: string | undefined,
+  bucket: CampaignBucket,
+  allowed: boolean,
+) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.crm.campaignRecipients(campaignId, bucket),
+    queryFn: async ({ pageParam }) => {
+      const { data } = await crm()
+        .rpc("list_campaign_recipients", {
+          p_campaign_id: campaignId!,
+          p_bucket: bucket,
+          p_limit: CAMPAIGN_RECIPIENTS_PAGE_SIZE,
+          ...(pageParam !== null && { p_after: pageParam }),
+        })
+        .throwOnError();
+      // The generated type marks every column non-null; most can be null.
+      return data as unknown as CampaignRecipientRow[];
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) =>
+      lastPage.length === CAMPAIGN_RECIPIENTS_PAGE_SIZE
+        ? lastPage[lastPage.length - 1].recipient_id
+        : null,
+    enabled: !!campaignId && allowed,
+  });
+}
+
+/** Every recipient of a bucket, for a CSV built in the browser (the
+ * useExportContacts pattern). The backend audits each export. */
+export function useExportCampaignRecipients() {
+  return useMutation({
+    mutationFn: async ({
+      campaignId,
+      bucket,
+    }: {
+      campaignId: string;
+      bucket: CampaignBucket;
+    }) => {
+      const { data } = await crm()
+        .rpc("export_campaign_recipients", {
+          p_campaign_id: campaignId,
+          p_bucket: bucket,
+        })
+        .throwOnError();
+      return data as unknown as CampaignRecipientRow[];
+    },
+  });
+}
+
 // Teams & routing (P3-05b) ----------------------------------------------------------
 
 export type Team = {

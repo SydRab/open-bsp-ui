@@ -1148,5 +1148,20 @@
   "Too many messages too quickly. These are retried automatically for 12 hours.": "बहुत कम समय में बहुत ज़्यादा मैसेज। इन्हें 12 घंटे तक अपने आप दोबारा भेजा जाता है।",
   "The campaign was canceled before this message went out.": "यह मैसेज जाने से पहले कैंपेन रद्द कर दिया गया।",
   "This contact has no WhatsApp number to send to.": "इस कॉन्टैक्ट का भेजने के लिए कोई WhatsApp नंबर नहीं है।",
-  "Look up the code in Meta's error list.": "Meta की एरर सूची में यह कोड देखें।"
+  "Look up the code in Meta's error list.": "Meta की एरर सूची में यह कोड देखें।",
+  "Campaign results": "कैंपेन के नतीजे",
+  "Export failed. Please try again.": "एक्सपोर्ट नहीं हो सका। कृपया फिर से कोशिश करें।",
+  "Failure reason": "विफलता का कारण",
+  "Meta error code": "Meta एरर कोड",
+  "No campaign has reached your leads yet.": "अभी तक कोई कैंपेन आपकी लीड्स तक नहीं पहुँचा है।",
+  "Nobody in this group.": "इस समूह में कोई नहीं है।",
+  "Outcome": "नतीजा",
+  "Recipients": "प्राप्तकर्ता",
+  "Show people": "लोग दिखाएँ",
+  "Skipped": "छोड़ा गया",
+  "Your role sees counts only. Names and phone numbers are shown to owners, admins, marketing and sales managers.": "आपकी भूमिका सिर्फ़ गिनती देख सकती है। नाम और फ़ोन नंबर मालिक, एडमिन, मार्केटिंग और सेल्स मैनेजर को दिखते हैं।",
+  "Everyone": "सभी",
+  "Delivered, not read": "डिलीवर हुआ, पढ़ा नहीं",
+  "Read, no reply": "पढ़ा, जवाब नहीं",
+  "Clicked, no reply": "क्लिक किया, जवाब नहीं"
 }

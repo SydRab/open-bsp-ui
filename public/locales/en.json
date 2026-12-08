@@ -1148,5 +1148,20 @@
   "Too many messages too quickly. These are retried automatically for 12 hours.": "Too many messages too quickly. These are retried automatically for 12 hours.",
   "The campaign was canceled before this message went out.": "The campaign was canceled before this message went out.",
   "This contact has no WhatsApp number to send to.": "This contact has no WhatsApp number to send to.",
-  "Look up the code in Meta's error list.": "Look up the code in Meta's error list."
+  "Look up the code in Meta's error list.": "Look up the code in Meta's error list.",
+  "Campaign results": "Campaign results",
+  "Export failed. Please try again.": "Export failed. Please try again.",
+  "Failure reason": "Failure reason",
+  "Meta error code": "Meta error code",
+  "No campaign has reached your leads yet.": "No campaign has reached your leads yet.",
+  "Nobody in this group.": "Nobody in this group.",
+  "Outcome": "Outcome",
+  "Recipients": "Recipients",
+  "Show people": "Show people",
+  "Skipped": "Skipped",
+  "Your role sees counts only. Names and phone numbers are shown to owners, admins, marketing and sales managers.": "Your role sees counts only. Names and phone numbers are shown to owners, admins, marketing and sales managers.",
+  "Everyone": "Everyone",
+  "Delivered, not read": "Delivered, not read",
+  "Read, no reply": "Read, no reply",
+  "Clicked, no reply": "Clicked, no reply"
 }

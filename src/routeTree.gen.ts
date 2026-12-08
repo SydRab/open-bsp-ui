@@ -17,6 +17,7 @@ import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
 import { Route as OauthCallbackRouteImport } from './routes/oauth/callback'
 import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
 import { Route as AuthStatsRouteImport } from './routes/_auth/stats'
+import { Route as AuthCampaignResultsRouteImport } from './routes/_auth/campaign-results'
 import { Route as AuthStatsIndexRouteImport } from './routes/_auth/stats/index'
 import { Route as AuthSettingsIndexRouteImport } from './routes/_auth/settings/index'
 import { Route as AuthLeadsIndexRouteImport } from './routes/_auth/leads/index'
@@ -134,6 +135,11 @@ const AuthConfirmRoute = AuthConfirmRouteImport.update({
 const AuthStatsRoute = AuthStatsRouteImport.update({
   id: '/stats',
   path: '/stats',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthCampaignResultsRoute = AuthCampaignResultsRouteImport.update({
+  id: '/campaign-results',
+  path: '/campaign-results',
   getParentRoute: () => AuthRoute,
 } as any)
 const AuthStatsIndexRoute = AuthStatsIndexRouteImport.update({
@@ -574,6 +580,7 @@ const AuthIntegrationsWhatsappOrgAddressIdTemplatesTemplateIdRoute =
 
 export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
+  '/campaign-results': typeof AuthCampaignResultsRoute
   '/stats': typeof AuthStatsRouteWithChildren
   '/auth/confirm': typeof AuthConfirmRoute
   '/oauth/callback': typeof OauthCallbackRoute
@@ -662,6 +669,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
+  '/campaign-results': typeof AuthCampaignResultsRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/oauth/callback': typeof OauthCallbackRoute
   '/oauth/consent': typeof OauthConsentRoute
@@ -751,6 +759,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_auth': typeof AuthRouteWithChildren
   '/login': typeof LoginRoute
+  '/_auth/campaign-results': typeof AuthCampaignResultsRoute
   '/_auth/stats': typeof AuthStatsRouteWithChildren
   '/auth/confirm': typeof AuthConfirmRoute
   '/oauth/callback': typeof OauthCallbackRoute
@@ -841,6 +850,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/login'
+    | '/campaign-results'
     | '/stats'
     | '/auth/confirm'
     | '/oauth/callback'
@@ -929,6 +939,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
+    | '/campaign-results'
     | '/auth/confirm'
     | '/oauth/callback'
     | '/oauth/consent'
@@ -1017,6 +1028,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_auth'
     | '/login'
+    | '/_auth/campaign-results'
     | '/_auth/stats'
     | '/auth/confirm'
     | '/oauth/callback'
@@ -1172,6 +1184,13 @@ declare module '@tanstack/react-router' {
       path: '/stats'
       fullPath: '/stats'
       preLoaderRoute: typeof AuthStatsRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/campaign-results': {
+      id: '/_auth/campaign-results'
+      path: '/campaign-results'
+      fullPath: '/campaign-results'
+      preLoaderRoute: typeof AuthCampaignResultsRouteImport
       parentRoute: typeof AuthRoute
     }
     '/_auth/stats/': {
@@ -1753,6 +1772,7 @@ const AuthStatsRouteWithChildren = AuthStatsRoute._addFileChildren(
 )
 
 interface AuthRouteChildren {
+  AuthCampaignResultsRoute: typeof AuthCampaignResultsRoute
   AuthStatsRoute: typeof AuthStatsRouteWithChildren
   AuthIndexRoute: typeof AuthIndexRoute
   AuthAdminOrgIdRoute: typeof AuthAdminOrgIdRoute
@@ -1828,6 +1848,7 @@ interface AuthRouteChildren {
 }
 
 const AuthRouteChildren: AuthRouteChildren = {
+  AuthCampaignResultsRoute: AuthCampaignResultsRoute,
   AuthStatsRoute: AuthStatsRouteWithChildren,
   AuthIndexRoute: AuthIndexRoute,
   AuthAdminOrgIdRoute: AuthAdminOrgIdRoute,

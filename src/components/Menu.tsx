@@ -14,6 +14,7 @@ import {
   NotebookTabs,
   ShieldUser,
   AlarmClockCheck,
+  Megaphone,
 } from "lucide-react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { LinkButton } from "./LinkButton";
@@ -141,6 +142,19 @@ export default function Menu() {
         )}
 
         {/* Stats button */}
+        {/* [crm] P4-09: reps have no reports.view, so no Statistics menu;
+            they reach campaign results (their own assigned leads only)
+            here instead. */}
+        {!can("reports.view") && can("pipeline.view") && (
+          <LinkButton
+            to="/campaign-results"
+            title={t("Campaign results")}
+            isActive={pathname.startsWith("/campaign-results")}
+            className="mt-[10px]"
+          >
+            <Megaphone className="w-[24px] h-[24px] stroke-[2]" />
+          </LinkButton>
+        )}
         {can("reports.view") && (
           <LinkButton
             to="/stats"
