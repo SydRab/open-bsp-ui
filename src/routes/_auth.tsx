@@ -162,6 +162,15 @@ function AppLayout() {
                 to="/settings/organization/new"
               />
             )}
+            {/* [crm] Pre-pilot hardening: without an institute and without
+                the right to create one, say what to do next. */}
+            {!activeOrgId && isPlatformAdmin === false && (
+              <p className="text-sm text-muted-foreground text-center max-w-[360px] px-4">
+                {t(
+                  "You're not part of an institute yet. Ask your institute's admin to invite you.",
+                )}
+              </p>
+            )}
             {activeOrgId && (
               <>
                 {aiAgentsEnabled && !hasAiAgents && can("ai_agents.manage") && (

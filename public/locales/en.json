@@ -1178,5 +1178,6 @@
   "sendable from": "sendable from",
   "This audience is a follow-up group that can be sent from": "This audience is a follow-up group that can be sent from",
   "Not available": "Not available",
-  "This feature isn't available on this platform.": "This feature isn't available on this platform."
+  "This feature isn't available on this platform.": "This feature isn't available on this platform.",
+  "You're not part of an institute yet. Ask your institute's admin to invite you.": "You're not part of an institute yet. Ask your institute's admin to invite you."
 }
