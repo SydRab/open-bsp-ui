@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import dayjs from "dayjs";
-import "dayjs/locale/es";
-import "dayjs/locale/pt";
+import "dayjs/locale/hi";
 import localizedFormat from "dayjs/plugin/localizedFormat";
 dayjs.extend(localizedFormat);
 import useBoundStore from "@/stores/useBoundStore";
@@ -78,11 +77,11 @@ export default function Chat() {
 
     const days = dayjs().diff(dayjsTs.startOf("day"), "day", true);
 
-    if (days < 1) return t("hoy");
+    if (days < 1) return t("today");
 
-    if (days < 2) return t("ayer");
+    if (days < 2) return t("yesterday");
 
-    if (days < 7) return dayjsTs.format("dddd"); // Jueves
+    if (days < 7) return dayjsTs.format("dddd"); // Thursday
 
     return dayjsTs.format("l"); // 9/9/2024
   }

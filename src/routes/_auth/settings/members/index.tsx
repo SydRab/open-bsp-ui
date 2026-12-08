@@ -5,8 +5,16 @@ import {
   useCurrentAgents,
   useCurrentAgent,
   useOrgInvitations,
-  useRevokeInvitation,
 } from "@/queries/useAgents";
+// [crm] Roles shown are crm roles; inviting and revoking need members.invite.
+import {
+  useInvitationRoles,
+  useMemberRoles,
+  useMyPermissions,
+  useRevokeCrmInvitation,
+  useRoles,
+  useTeamMemberships,
+} from "@/queries/useCrm";
 import SectionItem from "@/components/SectionItem";
 import Avatar from "@/components/Avatar";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -22,22 +30,45 @@ function ListMembers() {
   const { data: agents } = useCurrentAgents();
   const { data: invitations } = useOrgInvitations();
   const { data: currentAgent } = useCurrentAgent();
-  const revokeInvitation = useRevokeInvitation();
-  const isOwner = currentAgent?.role === "owner";
+  const revokeInvitation = useRevokeCrmInvitation();
+  const { data: crmRoles } = useRoles();
+  const { data: memberRoles } = useMemberRoles();
+  const { data: invitationRoles } = useInvitationRoles();
+  const { data: teamMemberships } = useTeamMemberships();
+  const { can } = useMyPermissions();
+  const canInvite = can("members.invite");
 
-  const roles: Record<string, string> = {
-    owner: t("Propietario"),
-    admin: t("Administrador"),
-    member: t("Miembro"),
+  const tierNames: Record<string, string> = {
+    owner: t("Owner"),
+    admin: t("Administrator"),
+    member: t("Member"),
   };
+  const roleName = (roleId: string | undefined, tier: string | null) => {
+    const role = crmRoles?.find((r) => r.id === roleId);
+    return role ? t(role.name) : tierNames[tier || "member"];
+  };
+  const roleKey = (roleId: string | undefined) =>
+    crmRoles?.find((r) => r.id === roleId)?.key;
+
+  // [crm] P3-05b: a sales_rep/sales_manager with no team can't receive any
+  // routed lead -- shown as a visible warning, not quiet text, whenever
+  // they genuinely have none: zero teams in the org included (the
+  // role-change trigger/Teams page's own auto-create can both lag behind a
+  // role assignment, so "no teams yet" must still warn, not go quiet), one
+  // team they weren't auto-joined to (shouldn't happen for sales_rep given
+  // the auto-join trigger, but still correct if it ever does), or two-plus
+  // teams with no team chosen for this member at all.
+  const needsTeamWarning = (agentId: string, role: string | undefined) =>
+    (role === "sales_rep" || role === "sales_manager") &&
+    !teamMemberships?.has(agentId);
 
   return (
     <>
-      <SectionHeader title={t("Miembros")} />
+      <SectionHeader title={t("Members")} />
 
       <SectionBody>
         <SectionItem
-          title={t("Agregar miembro")}
+          title={t("Add member")}
           aside={
             <div className="p-[8px] bg-primary/10 rounded-full">
               <Plus className="w-[24px] h-[24px] text-primary" />
@@ -49,20 +80,34 @@ function ListMembers() {
               hash: (prevHash) => prevHash!,
             })
           }
-          disabled={!isOwner}
-          disabledReason={t("Requiere permisos de propietario")}
+          disabled={!canInvite}
+          disabledReason={t("Requires permission to invite members")}
         />
         {agents
           ?.filter((agent) => agent.user_id !== null)
           .map((agent) => {
-            const role = roles[agent.role || "member"];
+            const roleId = memberRoles?.get(agent.id);
+            const role = roleName(roleId, agent.role);
             const isMe = agent.id === currentAgent?.id;
+            const team = teamMemberships?.get(agent.id);
+            const warnNoTeam = needsTeamWarning(agent.id, roleKey(roleId));
 
             return (
               <SectionItem
                 key={agent.id}
-                title={agent.name + (isMe ? ` (${t("tú")})` : "")}
-                description={role}
+                title={agent.name + (isMe ? ` (${t("you")})` : "")}
+                description={
+                  <span>
+                    {role}
+                    {team && ` · ${team}`}
+                    {warnNoTeam && (
+                      <span className="text-destructive font-medium">
+                        {" · "}
+                        {t("No team")}
+                      </span>
+                    )}
+                  </span>
+                }
                 aside={
                   <Avatar
                     src={agent.picture}
@@ -85,7 +130,8 @@ function ListMembers() {
             key={invitation.id}
             title={invitation.email}
             description={
-              roles[invitation.role || "member"] + ` (${t("pendiente")})`
+              roleName(invitationRoles?.get(invitation.id), invitation.role) +
+              ` (${t("pending")})`
             }
             aside={
               <Avatar
@@ -95,10 +141,11 @@ function ListMembers() {
               />
             }
             onClick={() => {
-              if (isOwner) revokeInvitation.mutate(invitation.id);
+              if (canInvite && window.confirm(t("Revoke this invitation?")))
+                revokeInvitation.mutate(invitation.id);
             }}
-            disabled={!isOwner}
-            disabledReason={t("Requiere permisos de propietario")}
+            disabled={!canInvite}
+            disabledReason={t("Requires permission to invite members")}
           />
         ))}
       </SectionBody>

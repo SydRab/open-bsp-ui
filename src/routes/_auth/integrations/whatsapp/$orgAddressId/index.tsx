@@ -10,7 +10,8 @@ import type { WhatsAppOrganizationAddressExtra } from "@/supabase/client";
 import { useState } from "react";
 import Button from "@/components/Button";
 import SectionItem from "@/components/SectionItem";
-import { LayoutTemplate } from "lucide-react";
+import { LayoutTemplate, UserRound } from "lucide-react";
+import DisplayNameSection from "@/components/DisplayNameSection";
 
 export const Route = createFileRoute(
   "/_auth/integrations/whatsapp/$orgAddressId/",
@@ -42,9 +43,9 @@ function WhatsAppDetails() {
   const isCoexistence = flowType === "existing_phone_number";
 
   const flowTypeLabels: Record<string, string> = {
-    new_phone_number: t("Nuevo número de WhatsApp"),
-    existing_phone_number: t("Cuenta de WhatsApp Business existente"),
-    only_waba: t("Solo WABA"),
+    new_phone_number: t("New WhatsApp number"),
+    existing_phone_number: t("Existing WhatsApp Business account"),
+    only_waba: t("WABA only"),
   };
 
   const handleDisconnect = () => {
@@ -65,11 +66,11 @@ function WhatsAppDetails() {
 
   return (
     <>
-      <SectionHeader title={extra?.verified_name || t("Cuenta de WhatsApp")} />
+      <SectionHeader title={extra?.verified_name || t("WhatsApp account")} />
 
       <SectionBody className="pb-[40px]">
         <SectionItem
-          title={t("Plantillas de mensajes")}
+          title={t("Message templates")}
           aside={
             <div className="p-[8px]">
               <LayoutTemplate className="w-[24px] h-[24px] text-muted-foreground" />
@@ -83,19 +84,84 @@ function WhatsAppDetails() {
             })
           }
         />
+        {/* [crm] Business profile (P2-11) */}
+        <SectionItem
+          title={t("Business profile")}
+          aside={
+            <div className="p-[8px]">
+              <UserRound className="w-[24px] h-[24px] text-muted-foreground" />
+            </div>
+          }
+          onClick={() =>
+            navigate({
+              to: "/integrations/whatsapp/$orgAddressId/profile",
+              params: { orgAddressId },
+              hash: (prevHash) => prevHash!,
+            })
+          }
+        />
+        {/* [crm] Mock-mode banner (P2-02) */}
+        {extra?.is_mock && (
+          <div className="instructions">
+            <p>
+              {t(
+                "Test connection: doesn't send or receive real messages. Connect your real WhatsApp number once Meta Business Verification is approved.",
+              )}
+            </p>
+          </div>
+        )}
+        {/* [crm] Needs-reconnect banner (P2-03): no refresh endpoint exists
+        for this token type, so the only fix is reconnecting. */}
+        {extra?.needs_reauth && (
+          <div className="instructions">
+            <p className="text-destructive font-medium">
+              {t(
+                "This number's token has expired or is no longer valid. Reconnect the number to keep sending and receiving messages.",
+              )}
+            </p>
+            <Button
+              className="secondary"
+              onClick={() =>
+                navigate({
+                  to: "/integrations/whatsapp/new",
+                  hash: (prevHash) => prevHash!,
+                })
+              }
+            >
+              {t("Reconnect")}
+            </Button>
+          </div>
+        )}
+        {/* [crm] Quality/limit banner (P2-10): quality has no fix button --
+        unlike a reconnect, it's not something to click your way out of,
+        only something to watch and improve response rates/content over
+        time. */}
+        {(extra?.quality_rating === "RED" ||
+          extra?.quality_rating === "YELLOW") && (
+          <div className="instructions">
+            <p
+              className={
+                extra.quality_rating === "RED"
+                  ? "text-destructive font-medium"
+                  : "text-yellow-700 dark:text-yellow-400 font-medium"
+              }
+            >
+              {extra.quality_rating === "RED"
+                ? t(
+                    "This number's quality is poor. Meta may limit or restrict sending if it doesn't improve.",
+                  )
+                : t(
+                    "This number's quality is medium. Review your message content and frequency.",
+                  )}
+            </p>
+          </div>
+        )}
         <form>
-          <label>
-            <div className="label">{t("Nombre verificado")}</div>
-            <input
-              type="text"
-              className="text"
-              value={extra?.verified_name || t("Sin nombre")}
-              readOnly
-            />
-          </label>
+          {/* [crm] P2-11 */}
+          <DisplayNameSection address={integration.address} extra={extra} />
 
           <label>
-            <div className="label">{t("Número de teléfono")}</div>
+            <div className="label">{t("Phone number")}</div>
             <input
               type="tel"
               className="text"
@@ -105,7 +171,7 @@ function WhatsAppDetails() {
           </label>
 
           <label>
-            <div className="label">{t("Tipo de integración")}</div>
+            <div className="label">{t("Integration type")}</div>
             <input
               type="text"
               className="text"
@@ -115,7 +181,7 @@ function WhatsAppDetails() {
           </label>
 
           <label>
-            <div className="label">{t("ID de número")}</div>
+            <div className="label">{t("Number ID")}</div>
             <input
               type="text"
               className="text"
@@ -125,7 +191,7 @@ function WhatsAppDetails() {
           </label>
 
           <label>
-            <div className="label">{t("ID de WABA")}</div>
+            <div className="label">{t("WABA ID")}</div>
             <input
               type="text"
               className="text"
@@ -135,46 +201,38 @@ function WhatsAppDetails() {
           </label>
 
           <label>
-            <div className="label">{t("Estado")}</div>
+            <div className="label">{t("Status")}</div>
             <input
               type="text"
               className="text capitalize"
               value={
                 integration.status === "connected"
-                  ? t("Conectado")
-                  : t("Desconectado")
+                  ? t("Connected")
+                  : t("Disconnected")
               }
               readOnly
             />
           </label>
 
-          {extra?.access_token && (
-            <label>
-              <div className="label">{t("Token de acceso de WABA")}</div>
-              <input
-                type="text"
-                className="text font-mono text-xs"
-                value={extra.access_token}
-                readOnly
-              />
-            </label>
-          )}
+          {/* [crm] The WABA access token field that used to render here was
+          removed (P2-02): the token moved to Supabase Vault and is never
+          sent to the browser. */}
 
           <div className="instructions">
             <p>
               {t(
-                "Sobrescribir la URL de callback es útil para evadir OpenBSP y recibir los webhooks crudos en el endpoint que indiques. OpenBSP seguirá recibiendo los eventos de cuenta y plantillas (no se pueden redirigir), pero no recibirá los mensajes.",
+                "Overriding the callback URL is useful to bypass Trader Growth Labs CRM and receive raw webhooks at the endpoint you specify. Trader Growth Labs CRM will keep receiving account and template events (these cannot be redirected), but it will not receive any messages.",
               )}
             </p>
           </div>
 
           <label>
-            <div className="label">{t("URL de callback")}</div>
+            <div className="label">{t("Callback URL")}</div>
             <input
               type="text"
               className="text"
               value={extra?.callback_url || ""}
-              placeholder={t("Sin sobrescribir")}
+              placeholder={t("Not overridden")}
               readOnly
             />
           </label>
@@ -185,7 +243,7 @@ function WhatsAppDetails() {
               type="text"
               className="text"
               value={extra?.verify_token || ""}
-              placeholder={t("Sin sobrescribir")}
+              placeholder={t("Not overridden")}
               readOnly
             />
           </label>
@@ -197,10 +255,10 @@ function WhatsAppDetails() {
               className="primary bg-destructive text-primary-foreground hover:bg-destructive/80 px-4 py-2 rounded-full font-medium transition-colors w-fit text-[14px]"
               onClick={handleDisconnect}
               disabled={!canManage}
-              disabledReason={t("Requiere permisos de administrador")}
+              disabledReason={t("Requires administrator permissions")}
               loading={disconnect.isPending}
             >
-              {t("Desconectar")}
+              {t("Disconnect")}
             </Button>
           )}
 
@@ -209,14 +267,14 @@ function WhatsAppDetails() {
             <div className="instructions">
               <p>
                 {t(
-                  "La cuenta debe ser desvinculada desde la aplicación móvil de WhatsApp Business:",
+                  "The account must be unlinked from the WhatsApp Business mobile app:",
                 )}
               </p>
               <ol>
-                <li>{t("Abrí la aplicación WhatsApp Business")}</li>
-                <li>{t("Andá a Ajustes > Cuenta > Plataforma de negocio")}</li>
+                <li>{t("Open the WhatsApp Business app")}</li>
+                <li>{t("Go to Settings > Account > Business Platform")}</li>
                 <li>
-                  {t('Tocá la plataforma conectada y seleccioná "Desconectar"')}
+                  {t('Tap the connected platform and select "Disconnect"')}
                 </li>
               </ol>
             </div>

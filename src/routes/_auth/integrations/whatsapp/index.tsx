@@ -9,6 +9,7 @@ import { Link, Plus } from "lucide-react";
 import type { JSX } from "react";
 import { formatPhoneNumber } from "@/utils/FormatUtils";
 import ConnectionOwner from "@/components/ConnectionOwner";
+import type { WhatsAppOrganizationAddressExtra } from "@/supabase/client";
 
 export const Route = createFileRoute("/_auth/integrations/whatsapp/")({
   component: WhatsAppIndex,
@@ -24,8 +25,8 @@ function WhatsAppIndex() {
   );
 
   const statusLabels: Record<string, string | JSX.Element> = {
-    connected: <span className="text-primary">{t("Conectado")}</span>,
-    disconnected: t("Desconectado"),
+    connected: <span className="text-primary">{t("Connected")}</span>,
+    disconnected: t("Disconnected"),
   };
 
   return (
@@ -35,7 +36,7 @@ function WhatsAppIndex() {
       <SectionBody className="gap-4">
         <div className="flex flex-col">
           <SectionItem
-            title={t("Conectar número")}
+            title={t("Connect number")}
             aside={
               <div className="p-[8px] bg-primary/10 rounded-full">
                 <Plus className="w-[24px] h-[24px] text-primary" />
@@ -49,7 +50,7 @@ function WhatsAppIndex() {
             }
           />
           <SectionItem
-            title={t("Invitaciones a terceros")}
+            title={t("Third-party invitations")}
             aside={
               <div className="p-[8px]">
                 <Link className="w-[24px] h-[24px] text-muted-foreground" />
@@ -62,35 +63,66 @@ function WhatsAppIndex() {
               })
             }
           />
-          {whatsappIntegrations?.map((integration) => (
-            <SectionItem
-              key={integration.address}
-              aside={
-                <div className="p-[8px]">
-                  <WhatsAppOutlined
-                    style={{ fontSize: "24px", color: "#25D366" }}
-                  />
-                </div>
-              }
-              title={formatPhoneNumber(
-                (integration.extra as { phone_number?: string })
-                  ?.phone_number || integration.address,
-              )}
-              description={
-                <>
-                  {statusLabels[integration.status] || integration.status}
-                  <ConnectionOwner agentId={integration.agent_id} />
-                </>
-              }
-              onClick={() =>
-                navigate({
-                  to: "/integrations/whatsapp/$orgAddressId",
-                  params: { orgAddressId: integration.address },
-                  hash: (prevHash) => prevHash!,
-                })
-              }
-            />
-          ))}
+          {whatsappIntegrations?.map((integration) => {
+            const extra =
+              integration.extra as WhatsAppOrganizationAddressExtra | null;
+
+            return (
+              <SectionItem
+                key={integration.address}
+                aside={
+                  <div className="p-[8px]">
+                    <WhatsAppOutlined
+                      style={{ fontSize: "24px", color: "#25D366" }}
+                    />
+                  </div>
+                }
+                title={formatPhoneNumber(
+                  extra?.phone_number || integration.address,
+                )}
+                description={
+                  <>
+                    {statusLabels[integration.status] || integration.status}
+                    {/* [crm] Mock-connection badge (P2-02) */}
+                    {extra?.is_mock && (
+                      <span className="text-muted-foreground">
+                        {" · "}
+                        {t("Test")}
+                      </span>
+                    )}
+                    {/* [crm] Needs-reconnect badge (P2-03) */}
+                    {extra?.needs_reauth && (
+                      <span className="text-destructive">
+                        {" · "}
+                        {t("Reconnect")}
+                      </span>
+                    )}
+                    {/* [crm] Quality-rating badge (P2-10) */}
+                    {extra?.quality_rating === "RED" && (
+                      <span className="text-destructive">
+                        {" · "}
+                        {t("Poor quality")}
+                      </span>
+                    )}
+                    {extra?.quality_rating === "YELLOW" && (
+                      <span className="text-yellow-700 dark:text-yellow-400">
+                        {" · "}
+                        {t("Medium quality")}
+                      </span>
+                    )}
+                    <ConnectionOwner agentId={integration.agent_id} />
+                  </>
+                }
+                onClick={() =>
+                  navigate({
+                    to: "/integrations/whatsapp/$orgAddressId",
+                    params: { orgAddressId: integration.address },
+                    hash: (prevHash) => prevHash!,
+                  })
+                }
+              />
+            );
+          })}
         </div>
       </SectionBody>
     </>

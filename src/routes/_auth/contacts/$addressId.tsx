@@ -17,6 +17,12 @@ import {
 } from "@/supabase/client";
 import { formatPhoneNumber } from "@/utils/FormatUtils";
 import type { Database } from "@/supabase/db_types";
+import ContactFieldsForm from "@/components/ContactFieldsForm";
+import ContactActivity from "@/components/ContactActivity";
+import ContactTags from "@/components/ContactTags";
+import ContactConsent from "@/components/ContactConsent";
+import MergeContactAction from "@/components/MergeContactAction";
+import { useContactByAddress, useMyPermissions } from "@/queries/useCrm";
 
 type Service = Database["public"]["Enums"]["service"];
 
@@ -44,8 +50,11 @@ function ContactDetail() {
     service as Service,
     address,
   );
+  // [crm] P3-11b: the contact's own id, for the tags section.
+  const { data: contact } = useContactByAddress(service, address);
   const deleteAddress = useDeleteContactAddress();
   const updateAddress = useUpdateContactAddress();
+  const { can } = useMyPermissions();
 
   // A synced entry mirrors the service's address book — only the service
   // writes it (RLS refuses member updates and deletes).
@@ -67,7 +76,7 @@ function ContactDetail() {
     entry && (
       <>
         <SectionHeader
-          title={name || t("Sin nombre")}
+          title={name || t("No name")}
           onDelete={
             synced
               ? undefined
@@ -84,6 +93,8 @@ function ContactDetail() {
         <SectionBody>
           <form
             id="contact-form"
+            // [crm] Don't fill the page: the Details section follows (P1-06).
+            className="grow-0"
             onSubmit={handleSubmit((data) =>
               updateAddress.mutate({
                 organization_address: entry.organization_address,
@@ -95,19 +106,19 @@ function ContactDetail() {
           >
             <label>
               <div className="label">
-                {t("Nombre")} {synced ? "(" + t("Sincronizado") + ")" : ""}
+                {t("Name")} {synced ? "(" + t("Synced") + ")" : ""}
               </div>
               <input
                 type="text"
                 className="text"
-                placeholder={t("Nombre del contacto")}
+                placeholder={t("Contact name")}
                 readOnly={synced}
                 {...register("name")}
               />
             </label>
 
             <label>
-              <div className="label">{t("Teléfono")}</div>
+              <div className="label">{t("Phone")}</div>
               <input
                 type="tel"
                 className="text"
@@ -122,7 +133,7 @@ function ContactDetail() {
             </label>
 
             <label>
-              <div className="label">{t("Cuenta")}</div>
+              <div className="label">{t("Account")}</div>
               <input
                 type="text"
                 className="text"
@@ -136,6 +147,35 @@ function ContactDetail() {
               />
             </label>
           </form>
+
+          {/* [crm] Custom fields (P1-06) */}
+          <ContactFieldsForm service={entry.service} address={entry.address} />
+
+          {/* [crm] P3-11b */}
+          {contact && <ContactTags contactId={contact.id} />}
+
+          {/* [crm] P3-11a */}
+          <ContactActivity service={entry.service} address={entry.address} />
+
+          {/* [crm] P4-01 */}
+          {can("contacts.edit") && (
+            <ContactConsent
+              organizationAddress={entry.organization_address}
+              service={entry.service}
+              address={entry.address}
+            />
+          )}
+
+          {/* [crm] P3-11d */}
+          {contact && can("contacts.edit") && (
+            <div className="mt-[16px]">
+              <MergeContactAction
+                contactId={contact.id}
+                service={entry.service}
+                address={entry.address}
+              />
+            </div>
+          )}
         </SectionBody>
 
         {!synced && (
@@ -147,7 +187,7 @@ function ContactDetail() {
               loading={updateAddress.isPending}
               className="primary"
             >
-              {t("Actualizar")}
+              {t("Update")}
             </Button>
           </SectionFooter>
         )}

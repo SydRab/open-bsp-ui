@@ -5,8 +5,12 @@ import { useTranslation } from "@/hooks/useTranslation";
 import {
   useCurrentOrganization,
   useUpdateCurrentOrganization,
-  useDeleteCurrentOrganization,
 } from "@/queries/useOrganizations";
+// [crm] Profile fields, and deletion as a request with a grace period.
+import { useMyPermissions, useRequestOrgDeletion } from "@/queries/useCrm";
+import OrgProfileForm from "@/components/OrgProfileForm";
+import BusinessDetailsForm from "@/components/BusinessDetailsForm";
+import BrandingForm from "@/components/BrandingForm";
 import { useCurrentAgent } from "@/queries/useAgents";
 import { createFileRoute, useNavigate, redirect } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
@@ -35,11 +39,14 @@ function EditOrganization() {
   const { data: agent } = useCurrentAgent();
   // Admins run the organization — the whole row, name included. Deleting it is
   // the owner's, like every other way of taking control.
-  const isAdmin = ["admin", "owner"].includes(agent?.role || "");
-  const isOwner = agent?.role === "owner";
+  const { can } = useMyPermissions();
+  const isAdmin =
+    ["admin", "owner"].includes(agent?.role || "") &&
+    can("organization.manage");
+  const canDelete = can("organization.delete");
   const setActiveOrg = useBoundStore((state) => state.ui.setActiveOrg);
   const updateOrg = useUpdateCurrentOrganization();
-  const deleteOrg = useDeleteCurrentOrganization();
+  const deleteOrg = useRequestOrgDeletion();
 
   const normalizedOrg = useMemo(() => {
     if (!org) return undefined;
@@ -63,17 +70,25 @@ function EditOrganization() {
   return (
     <>
       <SectionHeader
-        title={t("Editar organización")}
-        onDelete={() =>
+        title={t("Edit organization")}
+        onDelete={() => {
+          if (
+            !window.confirm(
+              t(
+                "The organization will be inaccessible immediately and permanently deleted in 30 days. An owner can cancel before then. Continue?",
+              ),
+            )
+          )
+            return;
           deleteOrg.mutate(undefined, {
             onSuccess: () => {
               setActiveOrg(null);
               void navigate({ to: "/conversations" });
             },
-          })
-        }
-        deleteDisabled={!isOwner}
-        deleteDisabledReason={t("Requiere permisos de propietario")}
+          });
+        }}
+        deleteDisabled={!canDelete}
+        deleteDisabledReason={t("Requires owner permissions")}
         deleteLoading={deleteOrg.isPending}
       />
 
@@ -83,10 +98,10 @@ function EditOrganization() {
           onSubmit={handleSubmit((data) => updateOrg.mutate(data))}
         >
           <label>
-            <div className="label">{t("Nombre")}</div>
+            <div className="label">{t("Name")}</div>
             <input
               className="text"
-              placeholder={t("Nombre de la organización")}
+              placeholder={t("Organization name")}
               disabled={!isAdmin}
               {...register("name", { required: true })}
             />
@@ -95,14 +110,22 @@ function EditOrganization() {
           <SelectField
             control={control}
             name="extra.error_messages_direction"
-            label={t("Mensajes de error")}
+            label={t("Error messages")}
             options={[
-              { value: "internal", label: t("Solo en la UI") },
-              { value: "outgoing", label: t("Visible desde WhatsApp") },
+              { value: "internal", label: t("UI only") },
+              { value: "outgoing", label: t("Visible from WhatsApp") },
             ]}
             disabled={!isAdmin}
           />
         </form>
+
+        <OrgProfileForm />
+
+        {/* [crm] Business details (P1-07) */}
+        <BusinessDetailsForm />
+
+        {/* [crm] Branding tokens (P1-11) */}
+        <BrandingForm />
       </SectionBody>
 
       <SectionFooter>
@@ -112,10 +135,10 @@ function EditOrganization() {
           disabled={!isAdmin}
           invalid={!isValid || !isDirty}
           loading={updateOrg.isPending}
-          disabledReason={t("Requiere permisos de administrador")}
+          disabledReason={t("Requires administrator permissions")}
           className="primary"
         >
-          {t("Actualizar")}
+          {t("Update")}
         </Button>
       </SectionFooter>
     </>

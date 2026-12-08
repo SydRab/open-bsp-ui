@@ -1,3 +1,4 @@
+import { FeatureRoute } from "@/components/FeatureGate";
 import SectionBody from "@/components/SectionBody";
 import SectionHeader from "@/components/SectionHeader";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -9,7 +10,12 @@ import Avatar from "@/components/Avatar";
 import type { JSX } from "react";
 
 export const Route = createFileRoute("/_auth/agents/")({
-  component: ListAgents,
+  // [crm] Pre-pilot hardening: AI agents are switched off.
+  component: () => (
+    <FeatureRoute feature="ai_agents">
+      <ListAgents />
+    </FeatureRoute>
+  ),
 });
 
 function ListAgents() {
@@ -20,17 +26,17 @@ function ListAgents() {
   const isAdmin = ["admin", "owner"].includes(currentAgent?.role || "");
 
   const modeLabels: Record<string, string | JSX.Element> = {
-    active: <span className="text-primary">{t("Activo")}</span>,
-    inactive: t("Inactivo"),
+    active: <span className="text-primary">{t("Active")}</span>,
+    inactive: t("Inactive"),
   };
 
   return (
     <>
-      <SectionHeader title={t("Agentes")} />
+      <SectionHeader title={t("Agents")} />
 
       <SectionBody>
         <SectionItem
-          title={t("Agregar agente")}
+          title={t("Add agent")}
           aside={
             <div className="p-[8px] bg-primary/10 rounded-full">
               <Plus className="w-[24px] h-[24px] text-primary" />
@@ -43,7 +49,7 @@ function ListAgents() {
             })
           }
           disabled={!isAdmin}
-          disabledReason={t("Requiere permisos de administrador")}
+          disabledReason={t("Requires administrator permissions")}
         />
         {agents
           ?.filter((a) => a.user_id === null)

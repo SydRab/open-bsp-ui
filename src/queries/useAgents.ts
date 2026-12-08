@@ -24,7 +24,9 @@ export function useAgent<T = AgentRow>(id: string) {
         .eq("id", id)
         .throwOnError()
         .single(),
-    enabled: !!userId && !!orgId,
+    // [crm] P4-09e: callers pass "" when the agent is optional (e.g. a
+    // campaign's approver); without an id this sent `id=eq.` and got a 400.
+    enabled: !!userId && !!orgId && !!id,
     select: (data) => data.data as T,
     experimental_prefetchInRender: true,
   });

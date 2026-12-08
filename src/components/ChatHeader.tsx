@@ -2,7 +2,7 @@ import { formatPhoneNumber, nameInitials } from "@/utils/FormatUtils";
 import Avatar from "./Avatar";
 import useBoundStore from "@/stores/useBoundStore";
 import { useTranslation } from "@/hooks/useTranslation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Info } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useContactAddress } from "@/queries/useContactsAddresses";
 import {
@@ -10,9 +10,12 @@ import {
   type InstagramContactAddressExtra,
   peerAddress,
 } from "@/supabase/client";
+import ConversationTags from "./ConversationTags";
+import ConversationAssignee from "./ConversationAssignee";
 
 export default function Header() {
   const navigate = useNavigate();
+  const toggle = useBoundStore((state) => state.ui.toggle);
 
   const activeConvId = useBoundStore((state) => state.ui.activeConvId);
 
@@ -69,7 +72,7 @@ export default function Header() {
       {/* Back button */}
       <button
         className="mr-4 md:hidden"
-        title={t("Volver")}
+        title={t("Back")}
         onClick={() => navigate({ hash: undefined })}
       >
         <ArrowLeft className="w-[24px] h-[24px] text-foreground" />
@@ -84,12 +87,12 @@ export default function Header() {
           className="bg-accent text-accent-foreground border border-border text-[16px]"
         />
       </div>
-      <div className="info flex flex-col justify-center mr-[12px] truncate">
+      <div className="info flex flex-col justify-center mr-[12px] min-w-0 grow">
         <div className="text-[16px] text-foreground truncate">
           {displayName}
         </div>
         <div className="text-[13px] text-muted-foreground truncate">
-          {isGroup && t("Grupo")}
+          {isGroup && t("Group")}
           {(service === "whatsapp" || service === "whatsapp-web") &&
             peer &&
             formatPhoneNumber(peer)}
@@ -97,16 +100,29 @@ export default function Header() {
             igExtra?.username &&
             `@${igExtra.username}`}
         </div>
+        {/* [crm] P2-09b */}
+        <div className="mt-[2px]">
+          <ConversationTags conversationId={activeConvId} />
+        </div>
+        {/* [crm] P2-09c */}
+        <div className="mt-[4px]">
+          <ConversationAssignee conversationId={activeConvId} />
+        </div>
       </div>
 
-      {/* Options button - Hidden, does nothing yet. */}
-      <div className="options flex justify-end w-full hidden">
-        <button className="p-[8px] ml-[10px] rounded-full active:bg-gray-icon-bg">
-          <svg className="w-[24px] h-[24px] text-foreground">
-            <use href="/icons.svg#options" />
-          </svg>
-        </button>
-      </div>
+      {/* [crm] P2-09d: contact side panel -- only where there's a single
+          peer contact to show (groups/channels/local rooms have none). */}
+      {peer && (
+        <div className="options flex justify-end w-full">
+          <button
+            className="p-[8px] ml-[10px] rounded-full active:bg-gray-icon-bg hover:bg-muted"
+            title={t("Contact info")}
+            onClick={() => toggle("contactPanel")}
+          >
+            <Info className="w-[22px] h-[22px] text-foreground" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

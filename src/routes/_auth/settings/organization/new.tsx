@@ -1,3 +1,4 @@
+import { PlatformAdminRoute } from "@/components/FeatureGate";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import SectionHeader from "@/components/SectionHeader";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -10,7 +11,12 @@ import SectionFooter from "@/components/SectionFooter";
 import Button from "@/components/Button";
 
 export const Route = createFileRoute("/_auth/settings/organization/new")({
-  component: NewOrganization,
+  // [crm] Pre-pilot hardening: only platform admins create organizations.
+  component: () => (
+    <PlatformAdminRoute>
+      <NewOrganization />
+    </PlatformAdminRoute>
+  ),
 });
 
 function NewOrganization() {
@@ -27,7 +33,7 @@ function NewOrganization() {
 
   return (
     <>
-      <SectionHeader title={t("Nueva organización")} closeButton={true} />
+      <SectionHeader title={t("New organization")} closeButton={true} />
 
       <SectionBody>
         <form
@@ -43,15 +49,15 @@ function NewOrganization() {
         >
           <p>
             {t(
-              "Tu organización es el espacio de trabajo donde colaboras con tu equipo.",
+              "Your organization is the workspace where you collaborate with your team.",
             )}
           </p>
 
           <label>
-            <div className="label">{t("Nombre")}</div>
+            <div className="label">{t("Name")}</div>
             <input
               className="text"
-              placeholder={t("Nombre de la organización")}
+              placeholder={t("Organization name")}
               {...register("name", { required: true })}
             />
           </label>
@@ -66,7 +72,7 @@ function NewOrganization() {
           loading={createOrg.isPending}
           className="primary"
         >
-          {createOrg.isPending ? "..." : t("Crear")}
+          {createOrg.isPending ? "..." : t("Create")}
         </Button>
       </SectionFooter>
     </>

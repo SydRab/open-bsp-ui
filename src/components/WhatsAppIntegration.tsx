@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState } from "react";
 import {
+  isMockWhatsAppSignup,
   WhatsAppIntegrationContext,
   type SignupOptions,
 } from "@/contexts/WhatsAppIntegrationContext";
@@ -36,8 +37,59 @@ export default function WhatsAppIntegration({
 
   if (!context?.launchWhatsAppSignup) return null;
 
+  // [crm] Mock mode (P2-02): VITE_META_APP_ID=mock, before Meta Business
+  // Verification clears, never touches the real Facebook SDK, so the
+  // sdkFailed guard below is irrelevant here -- and there is no single
+  // "connect" outcome to simulate, so this renders two buttons instead of
+  // one.
+  if (isMockWhatsAppSignup) {
+    return (
+      <div className="flex flex-col gap-2">
+        <p className="text-muted-foreground text-sm">
+          {t("Test mode: this won't open Facebook or connect a real number.")}
+        </p>
+        <Button
+          disabled={!orgId || !allowed}
+          disabledReason={
+            !allowed ? t("Requires administrator permissions") : undefined
+          }
+          loading={loading}
+          className="primary w-full"
+          onClick={() =>
+            context.launchWhatsAppSignup(
+              onSuccess || (() => {}),
+              setLoading,
+              signupOptions,
+              "success",
+            )
+          }
+        >
+          {t("Simulate successful connection")}
+        </Button>
+        <Button
+          disabled={!orgId || !allowed}
+          disabledReason={
+            !allowed ? t("Requires administrator permissions") : undefined
+          }
+          loading={loading}
+          className="secondary w-full"
+          onClick={() =>
+            context.launchWhatsAppSignup(
+              onSuccess || (() => {}),
+              setLoading,
+              signupOptions,
+              "error",
+            )
+          }
+        >
+          {t("Simulate connection error")}
+        </Button>
+      </div>
+    );
+  }
+
   const sdkErrorMessage = t(
-    "No se pudo cargar el SDK de Facebook. Desactivá la protección contra rastreo o el bloqueador de anuncios para este sitio, o probá con otro navegador.",
+    "Couldn't load the Facebook SDK. Disable tracking protection or your ad blocker for this site, or try another browser.",
   );
 
   return (
@@ -51,7 +103,7 @@ export default function WhatsAppIntegration({
           sdkFailed
             ? sdkErrorMessage
             : !allowed
-              ? t("Requiere permisos de administrador")
+              ? t("Requires administrator permissions")
               : undefined
         }
         loading={loading}
@@ -64,7 +116,7 @@ export default function WhatsAppIntegration({
           )
         }
       >
-        {t("Continuar con Facebook")}
+        {t("Continue with Facebook")}
       </Button>
     </div>
   );

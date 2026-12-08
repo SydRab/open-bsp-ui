@@ -1,3 +1,4 @@
+import { FeatureGate } from "@/components/FeatureGate";
 import SectionBody from "@/components/SectionBody";
 import SectionHeader from "@/components/SectionHeader";
 import SectionItem from "@/components/SectionItem";
@@ -11,7 +12,12 @@ import { formatPhoneNumber } from "@/utils/FormatUtils";
 import ConnectionOwner from "@/components/ConnectionOwner";
 
 export const Route = createFileRoute("/_auth/integrations/whatsapp-web/")({
-  component: WhatsAppWebIndex,
+  // [crm] Pre-pilot hardening: WhatsApp Web is disabled on this platform.
+  component: () => (
+    <FeatureGate available={false} title="WhatsApp Web">
+      <WhatsAppWebIndex />
+    </FeatureGate>
+  ),
 });
 
 function WhatsAppWebIndex() {
@@ -24,9 +30,9 @@ function WhatsAppWebIndex() {
   );
 
   const statusLabels: Record<string, string | JSX.Element> = {
-    connected: <span className="text-primary">{t("Conectado")}</span>,
+    connected: <span className="text-primary">{t("Connected")}</span>,
     disconnected: (
-      <span className="text-destructive">{t("Requiere re-vincular")}</span>
+      <span className="text-destructive">{t("Needs re-linking")}</span>
     ),
   };
 
@@ -37,7 +43,7 @@ function WhatsAppWebIndex() {
       <SectionBody className="gap-4">
         <div className="flex flex-col">
           <SectionItem
-            title={t("Vincular dispositivo")}
+            title={t("Link device")}
             aside={
               <div className="p-[8px] bg-primary/10 rounded-full">
                 <Plus className="w-[24px] h-[24px] text-primary" />

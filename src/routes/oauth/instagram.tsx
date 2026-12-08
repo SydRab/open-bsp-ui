@@ -1,3 +1,4 @@
+import { KillSwitchRoute } from "@/components/FeatureGate";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -16,7 +17,12 @@ export const Route = createFileRoute("/oauth/instagram")({
     // Instagram sends `error=access_denied` when the user cancels/denies.
     error: typeof search.error === "string" ? search.error : undefined,
   }),
-  component: InstagramOAuthCallback,
+  // [crm] Pre-pilot hardening: Instagram is switched off.
+  component: () => (
+    <KillSwitchRoute feature="instagram">
+      <InstagramOAuthCallback />
+    </KillSwitchRoute>
+  ),
 });
 
 function InstagramOAuthCallback() {
@@ -79,7 +85,7 @@ function InstagramOAuthCallback() {
         {failed ? (
           <>
             <p className="text-destructive font-medium">
-              {t("No se pudo conectar la cuenta de Instagram.")}
+              {t("The Instagram account could not be connected.")}
             </p>
             <button
               type="button"
@@ -88,12 +94,12 @@ function InstagramOAuthCallback() {
                 navigate({ to: "/integrations/instagram/new", hash: "" })
               }
             >
-              {t("Reintentar")}
+              {t("Retry")}
             </button>
           </>
         ) : (
           <p className="text-muted-foreground">
-            {t("Conectando tu cuenta de Instagram...")}
+            {t("Connecting your Instagram account...")}
           </p>
         )}
       </div>

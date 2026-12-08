@@ -21,10 +21,10 @@ export function isArchived(
 }
 
 export const Filters = {
-  ALL: "todas",
-  UNREAD: "pendientes",
+  ALL: "all",
+  UNREAD: "pending",
   H24: "24h",
-  ARCHIVED: "archivadas",
+  ARCHIVED: "archived",
 } as const;
 
 export type Filters = (typeof Filters)[keyof typeof Filters];
@@ -39,15 +39,15 @@ export const filters: {
     ownAgentId?: string | null,
   ) => boolean;
 } = {
-  todas: (_conv, msg, extra) => !isArchived(extra, msg),
-  pendientes: (conv, msg, extra, ownAgentId) =>
+  all: (_conv, msg, extra) => !isArchived(extra, msg),
+  pending: (conv, msg, extra, ownAgentId) =>
     !isArchived(extra, msg) &&
     !!msg &&
     isIncoming(msg, ownAgentId, isTeamChat(conv)),
   "24h": (_conv, msg, extra) =>
     !isArchived(extra, msg) &&
     dayjs(msg?.timestamp || 0).isAfter(dayjs().subtract(1, "day")),
-  archivadas: (_conv, msg, extra) => isArchived(extra, msg),
+  archived: (_conv, msg, extra) => isArchived(extra, msg),
 } as const;
 
 export type TemplateDraft = {
@@ -56,9 +56,17 @@ export type TemplateDraft = {
   headVarValues: string[];
 };
 
-export type Language = "es" | "en" | "pt" | "sw" | "fr";
+// [crm] English and Hindi are the only UI languages. Any other browser
+// language, or a stored choice from before (e.g. upstream's "es"), maps to "en".
+export type Language = "en" | "hi";
 
-const SUPPORTED_LANGUAGES: Language[] = ["es", "en", "pt", "sw", "fr"];
+export const SUPPORTED_LANGUAGES: readonly Language[] = ["en", "hi"];
+
+export function normalizeLanguage(value: unknown): Language {
+  return SUPPORTED_LANGUAGES.includes(value as Language)
+    ? (value as Language)
+    : "en";
+}
 
 export function detectDefaultLanguage(): Language {
   const candidates =
@@ -76,6 +84,10 @@ export function detectDefaultLanguage(): Language {
 
 export type UIState = {
   templatePicker: boolean;
+  tagPicker: boolean; // [crm] P2-09b
+  assigneePicker: boolean; // [crm] P2-09c
+  contactPanel: boolean; // [crm] P2-09d
+  cannedReplyPicker: boolean; // [crm] P2-09e
   templateDrafts: Map<string, TemplateDraft>;
   activeOrgId: string | null;
   activeConvId: string | null;
@@ -110,11 +122,15 @@ export const createUISlice: StateCreator<Partial<AppState>> = (
   ) => void,
 ) => ({
   templatePicker: false,
+  tagPicker: false,
+  assigneePicker: false,
+  contactPanel: false,
+  cannedReplyPicker: false,
   templateDrafts: new Map(),
   activeOrgId: null,
   activeConvId: null,
   user: null,
-  filter: "todas" as keyof typeof filters,
+  filter: "all" as keyof typeof filters,
   searchPattern: "",
   isLoading: false,
   language: detectDefaultLanguage(),

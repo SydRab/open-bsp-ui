@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import useBoundStore from "@/stores/useBoundStore";
+import type { Language } from "@/stores/uiSlice";
 import { getTranslation, loadTranslations } from "@/i18n/translations";
 
 export function useTranslation() {
@@ -13,7 +14,7 @@ export function useTranslation() {
   return {
     translate: (text: string) => getTranslation(text, language),
     currentLanguage: language,
-    setCurrentLanguage: async (lang: "es" | "en" | "pt" | "sw" | "fr") => {
+    setCurrentLanguage: async (lang: Language) => {
       await loadTranslations(lang);
       setLanguage(lang);
     },

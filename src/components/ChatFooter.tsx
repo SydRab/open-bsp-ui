@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { MessageSquareText, Plus, StickyNote, X } from "lucide-react";
 import {
   newMessage,
   pushMessageToDb,
@@ -17,13 +17,13 @@ import {
 } from "@/supabase/client";
 import { TickContext } from "@/contexts/useTick";
 import dayjs from "dayjs";
-import "dayjs/locale/es";
-import "dayjs/locale/pt";
+import "dayjs/locale/hi";
 import { useTranslation } from "@/hooks/useTranslation";
 import { useCurrentAgent } from "@/queries/useAgents";
 import { moveCursorToEnd } from "@/utils/UtilityFunctions";
 import { htmlToMarkdown } from "@/utils/htmlToMarkdown";
 import TemplatePicker from "./TemplatePicker";
+import CannedReplyPicker from "./CannedReplyPicker";
 
 function TemplateVarInput({
   placeholder,
@@ -85,6 +85,10 @@ export default function ChatFooter() {
   )?.draft;
   const toggle = useBoundStore((store) => store.ui.toggle);
   const templatePicker = useBoundStore((store) => store.ui.templatePicker);
+  // [crm] P2-09e
+  const cannedReplyPicker = useBoundStore(
+    (store) => store.ui.cannedReplyPicker,
+  );
   const templateDraftEntry = useBoundStore((store) =>
     store.ui.templateDrafts.get(store.ui.activeConvId || ""),
   );
@@ -111,6 +115,14 @@ export default function ChatFooter() {
   const agentId = agent?.id;
 
   const [timer, setTimer] = useState<ReturnType<typeof setTimeout>>();
+  // [crm] P2-09a: a private, staff-only note on this conversation -- never
+  // dispatched to the contact (content.internal, the same mechanism already
+  // used for tool traces/team chat; messageDirection already renders it
+  // distinctly with zero changes needed there). Deliberately available even
+  // when the 24h window is closed: a note doesn't go to the contact, so the
+  // window is irrelevant to it. Text-only this phase -- attachments are a
+  // deliberate scope cut, not an oversight.
+  const [noteMode, setNoteMode] = useState(false);
 
   const editableDiv = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -189,12 +201,24 @@ export default function ChatFooter() {
     });
   }
 
+  // [crm] P2-09a: note mode is per-compose-session UI state, not something
+  // that should follow the agent from one conversation to the next.
+  useEffect(() => {
+    setNoteMode(false);
+  }, [activeConvId]);
+
+  // [crm] P2-09e: same reasoning -- don't carry a stale open picker across
+  // a conversation switch.
+  useEffect(() => {
+    toggle("cannedReplyPicker", false);
+  }, [activeConvId, toggle]);
+
   useEffect(() => {
     if (!editableDiv.current) {
       return;
     }
 
-    if (!inCSWindow) {
+    if (!inCSWindow && !noteMode) {
       editableDiv.current.textContent = "";
       return;
     }
@@ -267,6 +291,66 @@ export default function ChatFooter() {
 
     if (editableDiv.current) {
       editableDiv.current.textContent = "";
+    }
+  };
+
+  // [crm] P2-09a: no saveDraft call -- drafts are for the real outbound
+  // message, not a note; status: {} (not the column default
+  // {pending: now()}) matches the established convention for an internal
+  // row that no dispatcher will ever touch (message_types.ts's own
+  // comment: "writers insert them with status {}").
+  const sendInternalNote = async () => {
+    if (!activeConvId || !conv || !message) {
+      return;
+    }
+
+    clearTimeout(timer);
+
+    // If the conv has the `updated_at` unset, it means it has not been pushed to the DB yet.
+    !conv.updated_at && (await pushConversationToDb(conv));
+
+    const record = {
+      ...newMessage(
+        conv,
+        {
+          version: "1",
+          type: "text",
+          kind: "text",
+          text: message,
+          internal: true,
+        },
+        agentId,
+      ),
+      status: {},
+    };
+
+    pushMessageToStore({ ...record, conversation_id: conv.id });
+    await pushMessageToDb(record);
+
+    setMessage("");
+
+    if (editableDiv.current) {
+      editableDiv.current.textContent = "";
+    }
+  };
+
+  // [crm] P2-09e: replaces the current draft rather than inserting at the
+  // cursor or appending -- simplest behavior, and the common case (picking
+  // a reply to start or fully answer a message) is served either way. Saves
+  // the draft under the same condition onInput does (skipped in note mode,
+  // same as there), since this bypasses onInput -- it sets textContent
+  // directly rather than simulating a DOM input event.
+  const insertCannedReply = (content: string) => {
+    setMessage(content);
+
+    if (editableDiv.current) {
+      editableDiv.current.textContent = content;
+      moveCursorToEnd(editableDiv.current);
+      editableDiv.current.focus();
+    }
+
+    if (!noteMode && conv && conv.created_at !== conv.updated_at) {
+      debounce(() => saveDraft(conv, content), 3000);
     }
   };
 
@@ -470,29 +554,75 @@ export default function ChatFooter() {
             "flex items-end text-foreground p-[5px] rounded-[24px] shadow-[0_0_4px_0px_rgba(0,0,0,0.1)]" +
             (templateDraft
               ? " bg-incoming-chat-bubble"
-              : !inCSWindow
-                ? " bg-background"
-                : " bg-incoming-chat-bubble")
+              : noteMode
+                ? " bg-amber-50 dark:bg-amber-950/30"
+                : !inCSWindow
+                  ? " bg-background"
+                  : " bg-incoming-chat-bubble")
           }
         >
-          <div className="shrink-0">
+          <div className="shrink-0 flex items-center">
+            {!templateDraft && (
+              <button
+                className={
+                  "p-[8px] rounded-full cursor-pointer hover:bg-accent" +
+                  (noteMode ? " text-amber-600 dark:text-amber-400" : "")
+                }
+                onClick={() => setNoteMode((v) => !v)}
+                title={
+                  noteMode
+                    ? t(
+                        "Internal note mode on (click to send a normal message)",
+                      )
+                    : t("Write an internal note")
+                }
+              >
+                <StickyNote className="w-[20px] h-[20px]" />
+              </button>
+            )}
+            {/* [crm] P2-09e */}
+            {!templateDraft && (
+              <div className="relative">
+                <button
+                  disabled={!inCSWindow && !noteMode}
+                  className={
+                    "p-[8px] rounded-full" +
+                    (!inCSWindow && !noteMode
+                      ? ""
+                      : " cursor-pointer hover:bg-accent")
+                  }
+                  onClick={() => toggle("cannedReplyPicker")}
+                  title={t("Canned replies")}
+                >
+                  <MessageSquareText className="w-[20px] h-[20px]" />
+                </button>
+                {cannedReplyPicker && (
+                  <CannedReplyPicker
+                    onSelect={insertCannedReply}
+                    onClose={() => toggle("cannedReplyPicker", false)}
+                  />
+                )}
+              </div>
+            )}
             {templateDraft ? (
               <button
                 className="p-[8px] rounded-full cursor-pointer hover:bg-accent"
                 onClick={() => setTemplateDraft(activeConvId, null)}
-                title={t("Descartar plantilla")}
+                title={t("Discard template")}
               >
                 <X className="w-[24px] h-[24px]" />
               </button>
             ) : (
               <button
-                disabled={!inCSWindow}
+                disabled={!inCSWindow || noteMode}
                 className={
                   "p-[8px] rounded-full" +
-                  (!inCSWindow ? "" : " cursor-pointer hover:bg-accent")
+                  (!inCSWindow || noteMode
+                    ? ""
+                    : " cursor-pointer hover:bg-accent")
                 }
                 onClick={() => fileInput.current?.click()}
-                title={t("Adjuntar")}
+                title={t("Attach")}
               >
                 <Plus className="w-[24px] h-[24px]" />
               </button>
@@ -500,7 +630,7 @@ export default function ChatFooter() {
           </div>
 
           <input
-            disabled={!inCSWindow}
+            disabled={!inCSWindow || noteMode}
             ref={fileInput}
             type="file"
             multiple={true}
@@ -531,9 +661,9 @@ export default function ChatFooter() {
               <>
                 <div
                   ref={editableDiv}
-                  contentEditable={inCSWindow}
+                  contentEditable={inCSWindow || noteMode}
                   className={`${
-                    !inCSWindow ? "cursor-pointer" : ""
+                    !inCSWindow && !noteMode ? "cursor-pointer" : ""
                   } outline-none mx-[5px] py-[10px] min-h-[40px] max-h-40 overflow-y-auto text-[15px] leading-[20px] break-words`}
                   onInput={(event) => {
                     if (!(event.target instanceof Element)) {
@@ -547,8 +677,9 @@ export default function ChatFooter() {
 
                     setMessage(message);
 
-                    if (conv.created_at !== conv.updated_at) {
-                      // no drafts for new convs, sorry!
+                    if (!noteMode && conv.created_at !== conv.updated_at) {
+                      // no drafts for new convs, sorry! -- and none for
+                      // notes either, those aren't the outbound draft.
                       debounce(() => saveDraft(conv, message), 3000); // milliseconds
                     }
                   }}
@@ -559,23 +690,28 @@ export default function ChatFooter() {
                       window.matchMedia("(min-width: 768px)").matches
                     ) {
                       event.preventDefault();
-                      sendTextMessage().catch(console.error);
+                      if (noteMode) {
+                        sendInternalNote().catch(console.error);
+                      } else {
+                        sendTextMessage().catch(console.error);
+                      }
                     }
                   }}
                   onClick={() =>
                     !inCSWindow &&
+                    !noteMode &&
                     conv.service === "whatsapp" &&
                     toggle("templatePicker")
                   }
                   title={
-                    inCSWindow
+                    inCSWindow || noteMode
                       ? undefined
                       : conv.service === "whatsapp"
                         ? t(
-                            "WhatsApp cierra la conversación a las 24 horas del último mensaje recibido. Para abrir la conversación debes utilizar una plantilla.",
+                            "WhatsApp closes the conversation 24 hours after the last message received. You must use a template to reopen the conversation.",
                           )
                         : t(
-                            "La conversación se cerró 24 horas después del último mensaje del contacto. Esperá a que te escriba de nuevo para responder.",
+                            "The conversation closed 24 hours after the contact's last message. Wait for them to write again before you can reply.",
                           )
                   }
                 />
@@ -583,42 +719,44 @@ export default function ChatFooter() {
                   <div
                     className={
                       "absolute bottom-[1px] py-[10px] mx-[5px] max-h-[40px] text-[15px] text-muted-foreground" +
-                      (inCSWindow ? "" : " cursor-pointer")
+                      (inCSWindow || noteMode ? "" : " cursor-pointer")
                     }
                     onClick={() =>
-                      inCSWindow
+                      inCSWindow || noteMode
                         ? editableDiv.current?.focus()
                         : conv.service === "whatsapp"
                           ? toggle("templatePicker")
                           : undefined
                     }
                   >
-                    {!inCSWindow ? (
+                    {noteMode ? (
+                      <span>{t("Write an internal note")}</span>
+                    ) : !inCSWindow ? (
                       conv.service === "whatsapp" ? (
                         <>
                           <span className="lg:hidden">
-                            {t("Conversación cerrada")}
+                            {t("Conversation closed")}
                           </span>
                           <span className="hidden lg:inline">
                             {t(
-                              "Conversación cerrada, abre la conversación con una plantilla",
+                              "Conversation closed, open the conversation with a template",
                             )}
                           </span>
                         </>
                       ) : (
-                        <span>{t("Conversación cerrada")}</span>
+                        <span>{t("Conversation closed")}</span>
                       )
                     ) : conv.service === "whatsapp" ||
                       conv.service === "instagram" ? (
                       <>
-                        <span className="lg:hidden">{t("Cerrará en")}</span>
+                        <span className="lg:hidden">{t("Will close in")}</span>
                         <span className="hidden lg:inline">
-                          {t("La conversación cerrará en")}
+                          {t("The conversation will close in")}
                         </span>{" "}
                         <span>{remaining}</span>
                       </>
                     ) : (
-                      <span>{t("Escribe un mensaje")}</span>
+                      <span>{t("Write a message")}</span>
                     )}
                   </div>
                 )}
@@ -628,25 +766,39 @@ export default function ChatFooter() {
 
           {/* Send button */}
           <button
-            disabled={templateDraft ? !allVarsFilled : !inCSWindow}
+            disabled={
+              templateDraft ? !allVarsFilled : noteMode ? !message : !inCSWindow
+            }
             className={
               "p-[8px] rounded-full bg-primary disabled:opacity-50" +
               (templateDraft
                 ? allVarsFilled
                   ? " cursor-pointer"
                   : ""
-                : !inCSWindow
-                  ? ""
-                  : " cursor-pointer")
+                : noteMode
+                  ? message
+                    ? " cursor-pointer"
+                    : ""
+                  : !inCSWindow
+                    ? ""
+                    : " cursor-pointer")
             }
             onClick={() => {
               if (templateDraft) {
                 allVarsFilled && sendTemplateMessage().catch(console.error);
+              } else if (noteMode) {
+                message && sendInternalNote().catch(console.error);
               } else if (message) {
                 sendTextMessage().catch(console.error);
               }
             }}
-            title={templateDraft ? t("Enviar plantilla") : t("Enviar mensaje")}
+            title={
+              templateDraft
+                ? t("Send template")
+                : noteMode
+                  ? t("Save note")
+                  : t("Send message")
+            }
           >
             <svg className="w-[24px] h-[24px] transition text-primary-foreground">
               <use href="/icons.svg#send" />

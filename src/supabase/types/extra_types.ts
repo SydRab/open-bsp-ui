@@ -47,9 +47,39 @@ export type WhatsAppOrganizationAddressExtra = {
   phone_number?: string;
   verified_name?: string;
   flow_type?: "only_waba" | "new_phone_number" | "existing_phone_number";
-  access_token?: string; // Meta system-user token
+  // [crm] P2-02: the token itself lives in Supabase Vault
+  // (crm.set_whatsapp_access_token) -- this is only the vault secret's id,
+  // never readable from the UI.
+  access_token_secret_id?: string;
+  // [crm] P2-02: set on rows created by the mock credential-exchange path
+  // (no real META_APP_ID/SECRET configured, e.g. Business Verification
+  // pending) -- never sends or receives real messages.
+  is_mock?: boolean;
   callback_url?: string | null;
   verify_token?: string | null;
+  // [crm] P2-03: which pipe-separated META_APP_ID entry issued this
+  // connection's token.
+  application_id?: string;
+  // [crm] P2-03: token health, checked daily. No refresh endpoint exists for
+  // this token type -- an invalid/expiring one is flagged, not
+  // auto-refreshed; recovery is re-running Embedded Signup.
+  token_checked_at?: string;
+  token_expires_at?: string | null;
+  needs_reauth?: string | null;
+  // [crm] P2-10: quality rating, polled daily (no webhook exists for this).
+  quality_rating?: string | null;
+  quality_checked_at?: string | null;
+  // [crm] P2-10: messaging limit tier -- the opposite shape, only ever
+  // updated from the phone_number_quality_update webhook, no polling.
+  messaging_limit_tier?: string | null;
+  messaging_limit_checked_at?: string | null;
+  // [crm] P2-11: display-name change status, from the phone_number_name_update
+  // webhook. Cleared once verified_name (refreshed by the daily quality poll)
+  // catches up to the requested name.
+  name_status?: "APPROVED" | "REJECTED" | "PENDING" | "DEFERRED" | null;
+  requested_verified_name?: string | null;
+  name_rejection_reason?: string | null;
+  name_checked_at?: string | null;
 };
 
 export type InstagramOrganizationAddressExtra = {
@@ -253,7 +283,7 @@ export type ToolConfig =
 
 export type AIAgentExtra = {
   /**
-   * The persona — "presupuestador metalúrgico" — not an access-control role.
+   * The persona — e.g. "steel fabrication estimator" — not an access-control role.
    * It shared the `extra.role` key with the human one until that moved to a
    * column; this is the half that stayed.
    */

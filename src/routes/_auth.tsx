@@ -8,12 +8,27 @@ import { useEffect, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
 import FilePicker from "@/components/FileUploader/FilePicker";
 import FilePreviewer from "@/components/FilePreviewer";
+// [crm] Contact side panel (P2-09d).
+import ContactPanel from "@/components/ContactPanel";
 import ActionCard from "@/components/ActionCard";
 import { useTranslation } from "@/hooks/useTranslation";
 import { Bot, Building2, MessageSquarePlus, Settings } from "lucide-react";
 import { useResizable } from "@/hooks/useResizable";
 import { useCurrentAgents } from "@/queries/useAgents";
 import StatsCenter from "@/components/stats/StatsCenter";
+// [crm] Suspended / pending-deletion banner (P1-01).
+import OrgStatusBanner from "@/components/OrgStatusBanner";
+import {
+  useFeatureEnabled,
+  useMyOrgStatuses,
+  useMyPermissions,
+  useNeedsMfaStepUp,
+} from "@/queries/useCrm";
+import { useIsPlatformAdmin } from "@/queries/useAdmin";
+// [crm] Branding tokens (P1-11): applies the org's color live, no UI of its own.
+import BrandingProvider from "@/components/BrandingProvider";
+// [crm] 2FA step-up banner (P1-11).
+import MfaStepUpBanner from "@/components/MfaStepUpBanner";
 
 export const Route = createFileRoute("/_auth")({
   component: AppLayout,
@@ -36,6 +51,13 @@ function AppLayout() {
   const activeOrgId = useBoundStore((state) => state.ui.activeOrgId);
   const { data: agents } = useCurrentAgents();
   const hasAiAgents = agents?.some((a) => a.user_id === null);
+  // [crm] Pre-pilot polish: the empty-state cards only offer what the member
+  // is allowed to do (same permissions as the side menu).
+  const { can } = useMyPermissions();
+  // [crm] Pre-pilot hardening: AI agents are switched off, and only platform
+  // admins create organizations.
+  const aiAgentsEnabled = useFeatureEnabled("ai_agents");
+  const { data: isPlatformAdmin } = useIsPlatformAdmin();
   const activeConvId = useBoundStore((state) => state.ui.activeConvId);
   const setActiveConv = useBoundStore((state) => state.ui.setActiveConv);
   const location = useLocation();
@@ -65,16 +87,28 @@ function AppLayout() {
   console.log("active conv", activeConvId);
 
   const showCenterPanel = activeConvId || isStatsRoute;
+  const { data: orgStatuses } = useMyOrgStatuses();
+  const { data: needsMfaStepUp } = useNeedsMfaStepUp();
+  const showBanner = !!orgStatuses?.length || !!needsMfaStepUp;
 
   return (
     <div
       className="app-grid"
-      style={
-        panelWidth !== null
+      style={{
+        ...(panelWidth !== null
           ? { gridTemplateColumns: `${getMenuWidth()}px ${panelWidth}px 1fr` }
-          : undefined
-      }
+          : {}),
+        // [crm] The banner takes a full-width first row.
+        ...(showBanner ? { gridTemplateRows: "auto minmax(0, 1fr)" } : {}),
+      }}
     >
+      <BrandingProvider />
+      {showBanner && (
+        <div className="col-span-full">
+          <OrgStatusBanner />
+          <MfaStepUpBanner />
+        </div>
+      )}
       {/* Menu - Fixed width */}
       <div className={showCenterPanel ? "hidden md:flex" : "flex"}>
         <Menu />
@@ -116,37 +150,50 @@ function AppLayout() {
             <ChatHeader />
             <Chat />
             <ChatFooter />
+            {/* [crm] P2-09d */}
+            <ContactPanel />
           </>
         ) : (
           <div className="flex gap-[32px] items-center justify-center h-full">
-            {!activeOrgId && (
+            {!activeOrgId && isPlatformAdmin && (
               <ActionCard
                 icon={<Building2 className="w-[24px] h-[24px]" />}
-                title={t("Crear organización")}
+                title={t("Create organization")}
                 to="/settings/organization/new"
               />
             )}
+            {/* [crm] Pre-pilot hardening: without an institute and without
+                the right to create one, say what to do next. */}
+            {!activeOrgId && isPlatformAdmin === false && (
+              <p className="text-sm text-muted-foreground text-center max-w-[360px] px-4">
+                {t(
+                  "You're not part of an institute yet. Ask your institute's admin to invite you.",
+                )}
+              </p>
+            )}
             {activeOrgId && (
               <>
-                {!hasAiAgents && (
+                {aiAgentsEnabled && !hasAiAgents && can("ai_agents.manage") && (
                   <ActionCard
                     icon={<Bot className="w-[24px] h-[24px]" />}
-                    title={t("Crear agente")}
+                    title={t("Create agent")}
                     to="/agents/new"
                   />
                 )}
-                {hasAiAgents && (
+                {(hasAiAgents || !aiAgentsEnabled) && can("messages.send") && (
                   <ActionCard
                     icon={<MessageSquarePlus className="w-[24px] h-[24px]" />}
-                    title={t("Iniciar conversación")}
+                    title={t("Start conversation")}
                     to="/conversations/new"
                   />
                 )}
-                <ActionCard
-                  icon={<Settings className="w-[24px] h-[24px]" />}
-                  title={t("Configurar WhatsApp")}
-                  to="/integrations/whatsapp/new"
-                />
+                {can("integrations.manage") && (
+                  <ActionCard
+                    icon={<Settings className="w-[24px] h-[24px]" />}
+                    title={t("Configure WhatsApp")}
+                    to="/integrations/whatsapp/new"
+                  />
+                )}
               </>
             )}
           </div>

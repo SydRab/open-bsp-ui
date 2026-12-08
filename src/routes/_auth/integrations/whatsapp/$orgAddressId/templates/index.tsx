@@ -3,8 +3,18 @@ import SectionHeader from "@/components/SectionHeader";
 import SectionBody from "@/components/SectionBody";
 import SectionItem from "@/components/SectionItem";
 import { useTranslation } from "@/hooks/useTranslation";
-import { Plus, LayoutTemplate, LoaderCircle } from "lucide-react";
-import { useTemplates } from "@/queries/useTemplates";
+import {
+  Plus,
+  LayoutTemplate,
+  LoaderCircle,
+  RefreshCw,
+  PackageCheck,
+} from "lucide-react";
+import {
+  useSubmitPackTemplates,
+  useSyncTemplates,
+  useTemplates,
+} from "@/queries/useTemplates";
 
 export const Route = createFileRoute(
   "/_auth/integrations/whatsapp/$orgAddressId/templates/",
@@ -18,13 +28,15 @@ function TemplatesIndex() {
   const { orgAddressId } = Route.useParams();
 
   const { data: templates, isLoading } = useTemplates(orgAddressId);
+  const syncTemplates = useSyncTemplates();
+  const submitPackTemplates = useSubmitPackTemplates();
 
   return (
     <>
-      <SectionHeader title={t("Plantillas")} />
+      <SectionHeader title={t("Templates")} />
       <SectionBody>
         <SectionItem
-          title={t("Crear plantilla")}
+          title={t("Create template")}
           aside={
             <div className="p-[8px] bg-primary/10 rounded-full">
               <Plus className="w-[24px] h-[24px] text-primary" />
@@ -37,6 +49,42 @@ function TemplatesIndex() {
               hash: (prevHash) => prevHash!,
             })
           }
+        />
+
+        <SectionItem
+          title={t("Sync with Meta")}
+          description={syncTemplates.isPending ? t("Syncing...") : undefined}
+          aside={
+            <div className="p-[8px]">
+              {syncTemplates.isPending ? (
+                <LoaderCircle className="w-[24px] h-[24px] text-muted-foreground animate-spin" />
+              ) : (
+                <RefreshCw className="w-[24px] h-[24px] text-muted-foreground" />
+              )}
+            </div>
+          }
+          onClick={() => syncTemplates.mutate(orgAddressId)}
+        />
+
+        <SectionItem
+          title={t("Submit pack templates")}
+          description={
+            submitPackTemplates.isSuccess
+              ? t(
+                  "Sending in the background. Templates will appear in the list as they're created.",
+                )
+              : t("Create the templates suggested for your field")
+          }
+          aside={
+            <div className="p-[8px]">
+              {submitPackTemplates.isPending ? (
+                <LoaderCircle className="w-[24px] h-[24px] text-muted-foreground animate-spin" />
+              ) : (
+                <PackageCheck className="w-[24px] h-[24px] text-muted-foreground" />
+              )}
+            </div>
+          }
+          onClick={() => submitPackTemplates.mutate(orgAddressId)}
         />
 
         {isLoading && (
@@ -59,6 +107,12 @@ function TemplatesIndex() {
                     {template.status.toLowerCase()}
                   </span>
                 )}
+                {template.quality_score &&
+                  template.quality_score !== "UNKNOWN" && (
+                    <span className="text-xs text-muted-foreground capitalize">
+                      {t("Quality")}: {template.quality_score.toLowerCase()}
+                    </span>
+                  )}
               </div>
             }
             aside={
@@ -78,7 +132,7 @@ function TemplatesIndex() {
 
         {!isLoading && templates?.length === 0 && (
           <div className="p-8 text-center text-muted-foreground text-sm">
-            {t("No hay plantillas disponibles.")}
+            {t("No templates available.")}
           </div>
         )}
       </SectionBody>

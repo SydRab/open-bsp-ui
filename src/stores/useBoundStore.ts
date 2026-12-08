@@ -3,6 +3,7 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import { type ChatSlice, createChatSlice } from "./chatSlice";
 import { type UISlice, createUISlice } from "./uiSlice";
 import { loadTranslations } from "@/i18n/translations";
+import { normalizeLanguage } from "./uiSlice";
 
 export type AppState = {
   chat: ChatSlice;
@@ -45,7 +46,8 @@ const useBoundStore = create<AppState>()(
             ...prev.ui,
             ...state.ui,
           };
-          if (state.ui.language && state.ui.language !== "es") {
+          state.ui.language = normalizeLanguage(state.ui.language);
+          if (state.ui.language !== "en") {
             loadTranslations(state.ui.language).catch(console.error);
           }
         }

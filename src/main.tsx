@@ -6,7 +6,11 @@ import { RouterProvider, createRouter } from "@tanstack/react-router";
 import { TickProvider } from "./contexts/useTick";
 import { WhatsAppIntegrationProvider } from "./contexts/WhatsAppIntegrationContext";
 import { loadTranslations } from "./i18n/translations";
-import { detectDefaultLanguage, type Language } from "./stores/uiSlice";
+import {
+  detectDefaultLanguage,
+  normalizeLanguage,
+  type Language,
+} from "./stores/uiSlice";
 
 // Import the generated route tree
 import { routeTree } from "./routeTree.gen";
@@ -37,6 +41,15 @@ window.addEventListener("vite:preloadError", (event) => {
   window.location.reload();
 });
 
+// [crm] P3-12: installability only -- the service worker caches the app
+// shell for a reliable "Add to Home Screen" prompt, nothing else. No push
+// subscription is ever requested here (see public/sw.js's own header).
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(console.error);
+  });
+}
+
 // Dark mode detection
 const darkModeMediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
@@ -58,10 +71,10 @@ darkModeMediaQuery.addEventListener("change", updateTheme);
 function detectLanguage(): Language {
   try {
     const stored = JSON.parse(localStorage.getItem("app-state") || "{}") as {
-      state?: { ui?: { language?: Language } };
+      state?: { ui?: { language?: string } };
     };
     const language = stored.state?.ui?.language;
-    if (language) return language;
+    if (language) return normalizeLanguage(language);
   } catch {
     /* ignore */
   }

@@ -1,5 +1,6 @@
 import { type ChangeEvent, useEffect, useRef } from "react";
 import { type TemplateData } from "@/supabase/client";
+import type { TemplateRow } from "@/supabase/types/ui_types";
 import { useTranslation } from "@/hooks/useTranslation";
 import { PlusIcon } from "lucide-react";
 import { useForm, useFieldArray } from "react-hook-form";
@@ -11,6 +12,7 @@ import Button from "./Button";
 import SelectField from "./SelectField";
 import { useNavigate } from "@tanstack/react-router";
 import { useCreateTemplate, useUpdateTemplate } from "@/queries/useTemplates";
+import { useDisclaimers, useSettings } from "@/queries/useCrm";
 
 interface TemplateFormData {
   name: string;
@@ -21,14 +23,23 @@ interface TemplateFormData {
   body: string;
   bodyVariables: { value: string }[];
   footer: string;
+  attachDisclaimer: boolean;
 }
 
 export default function TemplateEditor({
   existingTemplate,
   organizationAddress,
+  // [crm] P2-04: "Add language" starts a new (not edit) template pre-filled
+  // with an existing one's name/category -- Meta templates with the same
+  // name in different languages are separate objects, there's no dedicated
+  // API for it. Ignored when existingTemplate is set.
+  prefillName,
+  prefillCategory,
 }: {
-  existingTemplate?: TemplateData;
+  existingTemplate?: TemplateRow;
   organizationAddress: string;
+  prefillName?: string;
+  prefillCategory?: "MARKETING" | "UTILITY";
 }) {
   "use no memo";
   const { translate: t, currentLanguage } = useTranslation();
@@ -37,6 +48,12 @@ export default function TemplateEditor({
   const createMutation = useCreateTemplate();
   const updateMutation = useUpdateTemplate();
   const isPending = createMutation.isPending || updateMutation.isPending;
+
+  // [crm] P4-08: reuses the disclaimer settings page's own hooks -- no new
+  // backend needed. get_disclaimers/get_settings are already granted and
+  // already read elsewhere; this is just a new reader of existing data.
+  const { data: disclaimers } = useDisclaimers();
+  const { data: settings } = useSettings();
 
   const existingHeader = existingTemplate?.components.find(
     (c) => c.type === "HEADER",
@@ -55,9 +72,9 @@ export default function TemplateEditor({
   } = useForm<TemplateFormData>({
     mode: "onTouched",
     defaultValues: {
-      name: existingTemplate?.name || "",
-      language: existingTemplate?.language || currentLanguage || "es",
-      category: existingTemplate?.category || "MARKETING",
+      name: existingTemplate?.name || prefillName || "",
+      language: existingTemplate?.language || currentLanguage || "en",
+      category: existingTemplate?.category || prefillCategory || "MARKETING",
       header: existingHeader?.text || "",
       headerVariable: existingHeader?.example?.header_text?.[0] || "",
       body: existingBody?.text || "",
@@ -67,6 +84,10 @@ export default function TemplateEditor({
       footer:
         existingTemplate?.components.find((c) => c.type === "FOOTER")?.text ||
         "",
+      // [crm] P4-08: defaulted below, once the org's disclaimer.attach_rules
+      // setting loads -- never for an existing template (an edit never
+      // second-guesses whatever footer is already there).
+      attachDisclaimer: false,
     },
   });
 
@@ -86,6 +107,7 @@ export default function TemplateEditor({
   const languageValue = watch("language");
   const headerVariableValue = watch("headerVariable");
   const bodyVariablesValue = watch("bodyVariables");
+  const attachDisclaimer = watch("attachDisclaimer");
 
   // Get unique variable numbers from text, in order of appearance
   function getVarNumbers(text: string): number[] {
@@ -159,6 +181,37 @@ export default function TemplateEditor({
       replace(newFields);
     }
   }, [bodyText]);
+
+  // [crm] P4-08: the live short disclaimer for the template's own selected
+  // language -- null if none is configured yet for that locale.
+  const disclaimerText =
+    disclaimers?.find((d) => d.kind === "short" && d.locale === languageValue)
+      ?.text ?? null;
+
+  // Defaults the checkbox to the org's own disclaimer.attach_rules.broadcast
+  // setting once it loads -- but only once, and never for an existing
+  // template (an edit never second-guesses whatever footer is already
+  // there), so this can't silently re-check a box the user just unchecked.
+  const defaultedAttachDisclaimer = useRef(false);
+  useEffect(() => {
+    if (existingTemplate || defaultedAttachDisclaimer.current || !settings) {
+      return;
+    }
+    defaultedAttachDisclaimer.current = true;
+    const attachRules = settings.find(
+      (s) => s.key === "disclaimer.attach_rules",
+    )?.value as { broadcast?: boolean } | undefined;
+    setValue("attachDisclaimer", attachRules?.broadcast ?? true);
+  }, [settings, existingTemplate, setValue]);
+
+  // While checked, the footer always mirrors the live disclaimer for
+  // whichever language is currently selected -- switching language updates
+  // it too, rather than leaving a stale other-language disclaimer behind.
+  useEffect(() => {
+    if (attachDisclaimer) {
+      setValue("footer", disclaimerText ?? "");
+    }
+  }, [attachDisclaimer, disclaimerText, setValue]);
 
   // Build TemplateData from watched form values for preview
   // Renumber for preview so {{N}} indices match example array positions
@@ -264,42 +317,70 @@ export default function TemplateEditor({
   return (
     <>
       <SectionBody>
+        {existingTemplate?.status === "REJECTED" &&
+          existingTemplate.rejection_reason && (
+            <div className="instructions">
+              <p className="text-destructive font-medium">
+                {t("Rejected by Meta")}: {existingTemplate.rejection_reason}
+              </p>
+            </div>
+          )}
+
+        {/* [crm] P4-07: the category-language hard block (and any other
+            create/update failure) -- previously silent, nothing rendered
+            either mutation's error at all. */}
+        {(createMutation.error ?? updateMutation.error) && (
+          <div className="instructions">
+            <p className="text-destructive font-medium">
+              {(createMutation.error ?? updateMutation.error)?.message}
+            </p>
+          </div>
+        )}
+
         <form id="template-form" onSubmit={handleSubmit(onSubmit)}>
           {/* Category */}
           <SelectField<TemplateFormData>
             name="category"
             control={control}
-            label={t("Categoría")}
+            label={t("Category")}
             disabled={!!existingTemplate}
             options={[
-              { value: "MARKETING", label: t("Promoción") },
-              { value: "UTILITY", label: t("Utilidad") },
+              { value: "MARKETING", label: t("Marketing") },
+              { value: "UTILITY", label: t("Utility") },
             ]}
           />
+          <p className="text-xs text-muted-foreground -mt-[8px]">
+            {categoryValue === "MARKETING"
+              ? t(
+                  "Marketing: offers, new-batch or course announcements, content to re-engage inactive leads. Requires opt-in and must allow unsubscribing.",
+                )
+              : t(
+                  "Utility: confirmations, reminders and notices about something the person already requested (a class, a payment, a procedure). Picking the wrong category can get it rejected by Meta.",
+                )}
+          </p>
 
           {/* Language */}
           <SelectField<TemplateFormData>
             name="language"
             control={control}
-            label={t("Idioma")}
+            label={t("Language")}
             disabled={!!existingTemplate}
             options={[
-              { value: "es", label: "Español" },
               { value: "en", label: "English" },
-              { value: "pt", label: "Português" },
+              { value: "hi", label: "हिन्दी" },
             ]}
           />
 
           {/* Name */}
           <label>
-            <div className="label">{t("Nombre")}</div>
+            <div className="label">{t("Name")}</div>
             <input
               type="text"
               className="text"
-              placeholder={t("nombre_de_plantilla")}
+              placeholder={t("template_name")}
               disabled={!!existingTemplate}
               {...register("name", {
-                required: t("El nombre es obligatorio"),
+                required: t("The name is required"),
                 onChange: (e: ChangeEvent<HTMLInputElement>) => {
                   e.target.value = e.target.value.replace(/ /g, "_");
                 },
@@ -312,15 +393,15 @@ export default function TemplateEditor({
           <div className="flex flex-col">
             <label>
               <div className="label">
-                {t("Encabezado")} ({t("opcional")})
+                {t("Header")} ({t("optional")})
               </div>
               <input
                 type="text"
                 className="text"
-                placeholder={t("Oferta para {{1}}")}
+                placeholder={t("Offer for {{1}}")}
                 maxLength={60}
                 {...register("header", {
-                  maxLength: { value: 60, message: t("Máximo 60 caracteres") },
+                  maxLength: { value: 60, message: t("Maximum 60 characters") },
                 })}
                 ref={(e) => {
                   register("header").ref(e);
@@ -350,7 +431,7 @@ export default function TemplateEditor({
                 }}
               >
                 <PlusIcon className="w-[16px] h-[16px]" />
-                {t("Agregar variable")}
+                {t("Add variable")}
               </button>
             )}
           </div>
@@ -358,16 +439,16 @@ export default function TemplateEditor({
           {headerText?.includes("{{1}}") && (
             <label>
               <div className="label">
-                {t("Variable de encabezado")} {"{{1}}"}
+                {t("Header variable")} {"{{1}}"}
               </div>
               <input
                 type="text"
                 className="text"
-                placeholder={t("Ejemplo: Juan, #1234...")}
+                placeholder={t("Example: John, #1234...")}
                 {...register("headerVariable", {
                   validate: (value) =>
                     headerText?.includes("{{1}}") && !value
-                      ? t("Ingresá un ejemplo para la variable")
+                      ? t("Enter an example for the variable")
                       : true,
                 })}
               />
@@ -378,24 +459,24 @@ export default function TemplateEditor({
           {/* Body */}
           <div className="flex flex-col">
             <label>
-              <div className="label">{t("Cuerpo")}</div>
+              <div className="label">{t("Body")}</div>
               <textarea
                 className="text"
                 rows={4}
                 maxLength={1024}
-                placeholder={t("Hola {{1}}, tu pedido está listo.")}
+                placeholder={t("Hello {{1}}, your order is ready.")}
                 {...register("body", {
-                  required: t("El cuerpo es obligatorio"),
+                  required: t("The body is required"),
                   maxLength: {
                     value: 1024,
-                    message: t("Máximo 1024 caracteres"),
+                    message: t("Maximum 1024 characters"),
                   },
                   validate: (value) => {
                     const trimmed = value.trim();
                     if (/^\{\{\d+\}\}/.test(trimmed))
-                      return t("El cuerpo no puede empezar con una variable");
+                      return t("The body cannot start with a variable");
                     if (/\{\{\d+\}\}$/.test(trimmed))
-                      return t("El cuerpo no puede terminar con una variable");
+                      return t("The body cannot end with a variable");
                     return true;
                   },
                 })}
@@ -433,7 +514,7 @@ export default function TemplateEditor({
               }}
             >
               <PlusIcon className="w-[16px] h-[16px]" />
-              {t("Agregar variable")}
+              {t("Add variable")}
             </button>
           </div>
 
@@ -444,10 +525,10 @@ export default function TemplateEditor({
               <input
                 type="text"
                 className="text"
-                placeholder={t("Ejemplo: Juan, #1234...")}
+                placeholder={t("Example: John, #1234...")}
                 {...register(`bodyVariables.${idx}.value`, {
                   validate: (value) =>
-                    !value ? t("Ingresá un ejemplo para la variable") : true,
+                    !value ? t("Enter an example for the variable") : true,
                 })}
               />
               <FieldError error={errors.bodyVariables?.[idx]?.value} />
@@ -457,22 +538,43 @@ export default function TemplateEditor({
           {/* Footer */}
           <label>
             <div className="label">
-              {t("Pie")} ({t("opcional")})
+              {t("Footer")} ({t("optional")})
             </div>
             <input
               type="text"
               className="text"
-              placeholder={t("Texto del pie")}
+              placeholder={t("Footer text")}
               maxLength={60}
+              disabled={attachDisclaimer}
               {...register("footer", {
-                maxLength: { value: 60, message: t("Máximo 60 caracteres") },
+                maxLength: { value: 60, message: t("Maximum 60 characters") },
               })}
             />
           </label>
 
+          {/* [crm] P4-08: disclaimer injection -- footers can't vary per
+              send once a template is approved (Meta template footers are
+              static, no merge variables), so this is the one place the
+              org's own disclaimer can realistically carry into a broadcast
+              at all. Same "live text, not baked in" principle the pack
+              template submission path already established (P2-04). */}
+          <label className="flex items-center gap-[8px] flex-row">
+            <input type="checkbox" {...register("attachDisclaimer")} />
+            <span className="text-[14px]">
+              {t("Attach disclaimer to footer")}
+            </span>
+          </label>
+          {attachDisclaimer && !disclaimerText && (
+            <p className="text-xs text-destructive -mt-[8px]">
+              {t(
+                "No disclaimer is set for this language yet — set one under Settings > Disclaimer.",
+              )}
+            </p>
+          )}
+
           {/* Preview */}
           <label>
-            <div className="label">{t("Previsualización")}</div>
+            <div className="label">{t("Preview")}</div>
             <div className="py-[12px] bg-chat relative rounded-[7.5px] [&>div>div]:!px-0 [&>div>div>div]:!max-w-[85%]">
               <TemplatePreview editMode template={previewTemplate} />
             </div>
@@ -488,7 +590,7 @@ export default function TemplateEditor({
           loading={isPending}
           className="primary"
         >
-          {t("Enviar a revisión")}
+          {t("Submit for review")}
         </Button>
       </SectionFooter>
     </>
