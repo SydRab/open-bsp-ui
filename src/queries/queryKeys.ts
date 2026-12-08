@@ -226,6 +226,9 @@ export const queryKeys = {
     // [crm] P4-10
     campaignClickStats: (campaignId: NullableId) =>
       ["crm", "campaign_click_stats", campaignId] as const,
+    // [crm] P4-09
+    campaignAnalytics: (campaignId: NullableId) =>
+      ["crm", "campaign_analytics", campaignId] as const,
     // [crm] P3-05b
     teams: (orgId: NullableId) => ["crm", orgId, "teams"] as const,
     teamMemberships: (orgId: NullableId) =>

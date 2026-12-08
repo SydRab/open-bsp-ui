@@ -484,6 +484,20 @@ function EditCampaign() {
                 )}
               </div>
 
+              {/* [crm] P4-09: full results live under Statistics, where
+                  sales managers (no broadcasts.create) can reach them too. */}
+              <Button
+                type="button"
+                onClick={() =>
+                  navigate({
+                    to: "/stats/campaigns",
+                    search: { campaign: campaign.id },
+                  })
+                }
+              >
+                {t("View results")}
+              </Button>
+
               {deadLetters && deadLetters.length > 0 && (
                 <div className="flex flex-col gap-[4px]">
                   <div className="label">{t("Not reached")}</div>

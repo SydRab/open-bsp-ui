@@ -3129,6 +3129,99 @@ export function useCampaignDeadLetters(
   });
 }
 
+// Campaign analytics (P4-09) --------------------------------------------------------
+
+/** One plain-language failure group per failed recipient (crm._campaign_failure_group). */
+export type CampaignFailureGroup =
+  | "marketing_cap"
+  | "not_on_whatsapp"
+  | "opted_out"
+  | "own_frequency_cap"
+  | "window_closed"
+  | "template_problem"
+  | "account_or_payment"
+  | "rate_limit"
+  | "canceled"
+  | "skipped"
+  | "other";
+
+export type CampaignFailure = {
+  group: CampaignFailureGroup;
+  code: number | null;
+  count: number;
+};
+
+export type CampaignAnalytics = {
+  /** 'all' sees every recipient and cost; 'own'/'team' only their assigned leads. */
+  scope: "all" | "own" | "team";
+  audience: number;
+  skipped: number;
+  pending: number;
+  sent: number;
+  delivered: number;
+  /** A minimum: people with read receipts off never show as read. */
+  read: number;
+  failed: number;
+  /** Replied within 72h of sending. */
+  replied: number;
+  clicked: number;
+  /** Opted out within 72h of sending. */
+  optedOut: number;
+  /** Lead stage/status changed within 7 days of a reply or click. */
+  stageMoved: number;
+  /** Sent recipients whose status carries Meta pricing; 0 before P4-09. */
+  pricingKnown: number;
+  billable: number;
+  billableByCategory: Record<string, number> | null;
+  actualCost: number | null;
+  estimatedCost: number | null;
+  currency: string;
+  failures: CampaignFailure[];
+};
+
+/** Results for one campaign. Polls while it is sending, like the progress bar. */
+export function useCampaignAnalytics(
+  campaignId: string | undefined,
+  status: string | undefined,
+) {
+  return useQuery({
+    queryKey: queryKeys.crm.campaignAnalytics(campaignId),
+    queryFn: async () => {
+      const { data } = await crm()
+        .rpc("get_campaign_analytics", { p_campaign_id: campaignId! })
+        .throwOnError();
+      const row = data[0];
+      if (!row) return null;
+      return {
+        scope: row.scope as CampaignAnalytics["scope"],
+        audience: row.audience,
+        skipped: row.skipped,
+        pending: row.pending,
+        sent: row.sent,
+        delivered: row.delivered,
+        read: row.read,
+        failed: row.failed,
+        replied: row.replied,
+        clicked: row.clicked,
+        optedOut: row.opted_out,
+        stageMoved: row.stage_moved,
+        pricingKnown: row.pricing_known,
+        billable: row.billable,
+        billableByCategory:
+          (row.billable_by_category as Record<string, number> | null) ?? null,
+        actualCost: row.actual_cost,
+        estimatedCost: row.estimated_cost,
+        currency: row.currency,
+        failures: (row.failures as CampaignFailure[] | null) ?? [],
+      } satisfies CampaignAnalytics;
+    },
+    enabled:
+      !!campaignId &&
+      ["sending", "paused", "completed", "canceled"].includes(status ?? ""),
+    refetchInterval: status === "sending" ? 30000 : false,
+  });
+}
+
 // Teams & routing (P3-05b) ----------------------------------------------------------
 
 export type Team = {

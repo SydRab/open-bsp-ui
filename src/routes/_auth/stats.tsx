@@ -8,7 +8,7 @@ import SectionHeader from "@/components/SectionHeader";
 import SectionBody from "@/components/SectionBody";
 import SectionItem from "@/components/SectionItem";
 import { useTranslation } from "@/hooks/useTranslation";
-import { BarChart3, Gauge, TrendingUp, Users } from "lucide-react";
+import { BarChart3, Gauge, Megaphone, TrendingUp, Users } from "lucide-react";
 
 export const Route = createFileRoute("/_auth/stats")({
   component: StatsLayout,
@@ -89,6 +89,27 @@ function StatsLayout() {
           }
           onClick={() => navigate({ to: "/stats/team", hash: (prev) => prev! })}
           className={pathname === "/stats/team" ? "bg-accent" : ""}
+        />
+        {/* [crm] P4-09: campaign results. */}
+        <SectionItem
+          title={t("Campaigns")}
+          aside={
+            <div
+              className={`p-[8px] rounded-full ${pathname === "/stats/campaigns" ? "bg-primary/10" : ""}`}
+            >
+              <Megaphone
+                className={`w-[24px] h-[24px] ${pathname === "/stats/campaigns" ? "text-primary" : "text-muted-foreground"}`}
+              />
+            </div>
+          }
+          onClick={() =>
+            navigate({
+              to: "/stats/campaigns",
+              search: {},
+              hash: (prev) => prev!,
+            })
+          }
+          className={pathname === "/stats/campaigns" ? "bg-accent" : ""}
         />
       </SectionBody>
       <Outlet />

@@ -32,6 +32,7 @@ import { Route as AuthStatsUsageRouteImport } from './routes/_auth/stats/usage'
 import { Route as AuthStatsTeamRouteImport } from './routes/_auth/stats/team'
 import { Route as AuthStatsQuotasRouteImport } from './routes/_auth/stats/quotas'
 import { Route as AuthStatsPipelineRouteImport } from './routes/_auth/stats/pipeline'
+import { Route as AuthStatsCampaignsRouteImport } from './routes/_auth/stats/campaigns'
 import { Route as AuthLeadsUnansweredRouteImport } from './routes/_auth/leads/unanswered'
 import { Route as AuthIntegrationsMediaPreprocessingRouteImport } from './routes/_auth/integrations/media-preprocessing'
 import { Route as AuthConversationsNewRouteImport } from './routes/_auth/conversations/new'
@@ -209,6 +210,11 @@ const AuthStatsQuotasRoute = AuthStatsQuotasRouteImport.update({
 const AuthStatsPipelineRoute = AuthStatsPipelineRouteImport.update({
   id: '/pipeline',
   path: '/pipeline',
+  getParentRoute: () => AuthStatsRoute,
+} as any)
+const AuthStatsCampaignsRoute = AuthStatsCampaignsRouteImport.update({
+  id: '/campaigns',
+  path: '/campaigns',
   getParentRoute: () => AuthStatsRoute,
 } as any)
 const AuthLeadsUnansweredRoute = AuthLeadsUnansweredRouteImport.update({
@@ -586,6 +592,7 @@ export interface FileRoutesByFullPath {
   '/conversations/new': typeof AuthConversationsNewRoute
   '/integrations/media-preprocessing': typeof AuthIntegrationsMediaPreprocessingRoute
   '/leads/unanswered': typeof AuthLeadsUnansweredRoute
+  '/stats/campaigns': typeof AuthStatsCampaignsRoute
   '/stats/pipeline': typeof AuthStatsPipelineRoute
   '/stats/quotas': typeof AuthStatsQuotasRoute
   '/stats/team': typeof AuthStatsTeamRoute
@@ -672,6 +679,7 @@ export interface FileRoutesByTo {
   '/conversations/new': typeof AuthConversationsNewRoute
   '/integrations/media-preprocessing': typeof AuthIntegrationsMediaPreprocessingRoute
   '/leads/unanswered': typeof AuthLeadsUnansweredRoute
+  '/stats/campaigns': typeof AuthStatsCampaignsRoute
   '/stats/pipeline': typeof AuthStatsPipelineRoute
   '/stats/quotas': typeof AuthStatsQuotasRoute
   '/stats/team': typeof AuthStatsTeamRoute
@@ -761,6 +769,7 @@ export interface FileRoutesById {
   '/_auth/conversations/new': typeof AuthConversationsNewRoute
   '/_auth/integrations/media-preprocessing': typeof AuthIntegrationsMediaPreprocessingRoute
   '/_auth/leads/unanswered': typeof AuthLeadsUnansweredRoute
+  '/_auth/stats/campaigns': typeof AuthStatsCampaignsRoute
   '/_auth/stats/pipeline': typeof AuthStatsPipelineRoute
   '/_auth/stats/quotas': typeof AuthStatsQuotasRoute
   '/_auth/stats/team': typeof AuthStatsTeamRoute
@@ -850,6 +859,7 @@ export interface FileRouteTypes {
     | '/conversations/new'
     | '/integrations/media-preprocessing'
     | '/leads/unanswered'
+    | '/stats/campaigns'
     | '/stats/pipeline'
     | '/stats/quotas'
     | '/stats/team'
@@ -936,6 +946,7 @@ export interface FileRouteTypes {
     | '/conversations/new'
     | '/integrations/media-preprocessing'
     | '/leads/unanswered'
+    | '/stats/campaigns'
     | '/stats/pipeline'
     | '/stats/quotas'
     | '/stats/team'
@@ -1024,6 +1035,7 @@ export interface FileRouteTypes {
     | '/_auth/conversations/new'
     | '/_auth/integrations/media-preprocessing'
     | '/_auth/leads/unanswered'
+    | '/_auth/stats/campaigns'
     | '/_auth/stats/pipeline'
     | '/_auth/stats/quotas'
     | '/_auth/stats/team'
@@ -1265,6 +1277,13 @@ declare module '@tanstack/react-router' {
       path: '/pipeline'
       fullPath: '/stats/pipeline'
       preLoaderRoute: typeof AuthStatsPipelineRouteImport
+      parentRoute: typeof AuthStatsRoute
+    }
+    '/_auth/stats/campaigns': {
+      id: '/_auth/stats/campaigns'
+      path: '/campaigns'
+      fullPath: '/stats/campaigns'
+      preLoaderRoute: typeof AuthStatsCampaignsRouteImport
       parentRoute: typeof AuthStatsRoute
     }
     '/_auth/leads/unanswered': {
@@ -1712,6 +1731,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthStatsRouteChildren {
+  AuthStatsCampaignsRoute: typeof AuthStatsCampaignsRoute
   AuthStatsPipelineRoute: typeof AuthStatsPipelineRoute
   AuthStatsQuotasRoute: typeof AuthStatsQuotasRoute
   AuthStatsTeamRoute: typeof AuthStatsTeamRoute
@@ -1720,6 +1740,7 @@ interface AuthStatsRouteChildren {
 }
 
 const AuthStatsRouteChildren: AuthStatsRouteChildren = {
+  AuthStatsCampaignsRoute: AuthStatsCampaignsRoute,
   AuthStatsPipelineRoute: AuthStatsPipelineRoute,
   AuthStatsQuotasRoute: AuthStatsQuotasRoute,
   AuthStatsTeamRoute: AuthStatsTeamRoute,
