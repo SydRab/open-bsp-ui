@@ -1176,5 +1176,7 @@
   "Meta asks to wait 24 hours after its marketing limit before trying again.": "Meta asks to wait 24 hours after its marketing limit before trying again.",
   "Follow-up group": "Follow-up group",
   "sendable from": "sendable from",
-  "This audience is a follow-up group that can be sent from": "This audience is a follow-up group that can be sent from"
+  "This audience is a follow-up group that can be sent from": "This audience is a follow-up group that can be sent from",
+  "Not available": "Not available",
+  "This feature isn't available on this platform.": "This feature isn't available on this platform."
 }

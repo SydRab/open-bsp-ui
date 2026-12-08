@@ -7,6 +7,9 @@ import { useTranslation } from "@/hooks/useTranslation";
 import { InstagramOutlined, WhatsAppOutlined } from "@ant-design/icons";
 import ServiceIcon from "@/components/ServiceIcon";
 
+// [crm] Pre-pilot hardening: WhatsApp Web is disabled at the backend.
+const CRM_SHOW_WHATSAPP_WEB: boolean = false;
+
 export const Route = createFileRoute("/_auth/integrations/")({
   component: IntegrationsIndex,
 });
@@ -37,21 +40,25 @@ function IntegrationsIndex() {
               })
             }
           />
-          <SectionItem
-            aside={
-              <div className="p-[8px]">
-                <ServiceIcon service="whatsapp-web" size={24} />
-              </div>
-            }
-            title="WhatsApp Web"
-            description={t("Unofficial connection via WhatsApp Web")}
-            onClick={() =>
-              navigate({
-                to: "/integrations/whatsapp-web",
-                hash: (prevHash) => prevHash!,
-              })
-            }
-          />
+          {/* [crm] Pre-pilot hardening: WhatsApp Web is disabled on this
+              platform (unofficial connection). Card hidden, code kept. */}
+          {CRM_SHOW_WHATSAPP_WEB && (
+            <SectionItem
+              aside={
+                <div className="p-[8px]">
+                  <ServiceIcon service="whatsapp-web" size={24} />
+                </div>
+              }
+              title="WhatsApp Web"
+              description={t("Unofficial connection via WhatsApp Web")}
+              onClick={() =>
+                navigate({
+                  to: "/integrations/whatsapp-web",
+                  hash: (prevHash) => prevHash!,
+                })
+              }
+            />
+          )}
           <SectionItem
             aside={
               <div className="p-[8px]">

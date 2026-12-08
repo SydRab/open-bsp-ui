@@ -1,3 +1,4 @@
+import { FeatureGate } from "@/components/FeatureGate";
 import SectionBody from "@/components/SectionBody";
 import SectionHeader from "@/components/SectionHeader";
 import SectionItem from "@/components/SectionItem";
@@ -11,7 +12,12 @@ import { formatPhoneNumber } from "@/utils/FormatUtils";
 import ConnectionOwner from "@/components/ConnectionOwner";
 
 export const Route = createFileRoute("/_auth/integrations/whatsapp-web/")({
-  component: WhatsAppWebIndex,
+  // [crm] Pre-pilot hardening: WhatsApp Web is disabled on this platform.
+  component: () => (
+    <FeatureGate available={false} title="WhatsApp Web">
+      <WhatsAppWebIndex />
+    </FeatureGate>
+  ),
 });
 
 function WhatsAppWebIndex() {

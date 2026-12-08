@@ -1176,5 +1176,7 @@
   "Meta asks to wait 24 hours after its marketing limit before trying again.": "Meta की मार्केटिंग सीमा के बाद फिर से भेजने से पहले 24 घंटे इंतज़ार करना ज़रूरी है।",
   "Follow-up group": "फ़ॉलो-अप ग्रुप",
   "sendable from": "भेजा जा सकता है:",
-  "This audience is a follow-up group that can be sent from": "यह ऑडियंस एक फ़ॉलो-अप ग्रुप है, जिसे इस समय से भेजा जा सकता है:"
+  "This audience is a follow-up group that can be sent from": "यह ऑडियंस एक फ़ॉलो-अप ग्रुप है, जिसे इस समय से भेजा जा सकता है:",
+  "Not available": "उपलब्ध नहीं",
+  "This feature isn't available on this platform.": "यह सुविधा इस प्लेटफ़ॉर्म पर उपलब्ध नहीं है।"
 }

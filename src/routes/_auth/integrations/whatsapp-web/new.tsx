@@ -1,3 +1,4 @@
+import { FeatureGate } from "@/components/FeatureGate";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
@@ -16,7 +17,12 @@ import {
 import { isValidPhoneNumber } from "@/utils/FormatUtils";
 
 export const Route = createFileRoute("/_auth/integrations/whatsapp-web/new")({
-  component: WhatsAppWebNew,
+  // [crm] Pre-pilot hardening: WhatsApp Web is disabled on this platform.
+  component: () => (
+    <FeatureGate available={false} title="WhatsApp Web">
+      <WhatsAppWebNew />
+    </FeatureGate>
+  ),
 });
 
 type Method = "qr" | "code";

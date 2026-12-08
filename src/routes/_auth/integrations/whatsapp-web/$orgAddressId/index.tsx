@@ -1,3 +1,4 @@
+import { FeatureGate } from "@/components/FeatureGate";
 import SectionBody from "@/components/SectionBody";
 import SectionHeader from "@/components/SectionHeader";
 import Button from "@/components/Button";
@@ -14,7 +15,12 @@ import { formatPhoneNumber } from "@/utils/FormatUtils";
 export const Route = createFileRoute(
   "/_auth/integrations/whatsapp-web/$orgAddressId/",
 )({
-  component: WhatsAppWebDetails,
+  // [crm] Pre-pilot hardening: WhatsApp Web is disabled on this platform.
+  component: () => (
+    <FeatureGate available={false} title="WhatsApp Web">
+      <WhatsAppWebDetails />
+    </FeatureGate>
+  ),
 });
 
 function WhatsAppWebDetails() {
